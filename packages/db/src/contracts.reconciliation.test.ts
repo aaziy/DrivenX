@@ -22,6 +22,7 @@ import {
 import { createVehicle } from "./fleet";
 import { prisma } from "./index";
 import { reconcile } from "./reconcile";
+import { withIdentity } from "./testing";
 
 const aed = (value: string) => Money.parse(value);
 
@@ -118,9 +119,11 @@ async function aBookOfContracts() {
 }
 
 beforeEach(async () => {
-  customerId = (
-    await prisma.customer.create({ data: { code: `CUS-R${Date.now()}`, fullName: "Reconcile", mobile: "+971501234567" } })
-  ).id;
+  customerId = await withIdentity(
+    (
+      await prisma.customer.create({ data: { code: `CUS-R${Date.now()}`, fullName: "Reconcile", mobile: "+971501234567" } })
+    ).id,
+  );
   supplierId = (await prisma.supplier.create({ data: { code: `SUP-R${Date.now()}`, companyName: "Recon Motors" } })).id;
 });
 

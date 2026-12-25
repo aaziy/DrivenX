@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { expectFormControlsConsistent, PERSONAS, signInExpectingSuccess } from "./helpers";
+import { expectFormControlsConsistent, fillCustomerName, PERSONAS, signInExpectingSuccess } from "./helpers";
 
 /**
  * Documents (P1A) — attaching a file to a customer.
@@ -22,7 +22,7 @@ const EXE_BYTES = Buffer.concat([Buffer.from([0x4d, 0x5a, 0x90, 0x00]), Buffer.a
 async function createCustomer(page: Page): Promise<string> {
   const name = `E2E Docs ${Date.now()}`;
   await page.goto("/customers");
-  await page.getByLabel("Full name").fill(name);
+  await fillCustomerName(page, name);
   await page.getByLabel("Mobile").fill("052 111 2233");
   await page.getByRole("button", { name: "Add customer" }).click();
   await expect(page.locator(".alert-success")).toBeVisible();

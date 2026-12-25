@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Prisma schema, migrations and client for DrivenX",
   "exports": {
+    "./testing": "./src/testing.ts",
     ".": "./src/index.ts"
   },
   "scripts": {

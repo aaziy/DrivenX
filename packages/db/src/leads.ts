@@ -9,8 +9,10 @@
 
 import {
   assertLeadTransition,
+  customerNames,
   EARNED_LEAD_STATUSES,
   normaliseUaeMobile,
+  splitFullName,
   type IsoDate,
   type LeadSource,
   type LeadStatus,
@@ -270,7 +272,7 @@ export async function convertLead(
       (await tx.customer.create({
         data: {
           code: customerCode,
-          fullName: lead.name,
+          ...customerNames(splitFullName(lead.name)),
           mobile: lead.mobile,
           email: lead.email,
           notes: `From ${lead.code}`,

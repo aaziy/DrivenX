@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
-import { prisma } from "@drivenx/db";
+import { businessDate, splitFullName } from "@drivenx/core";
+import { customerIdentityGaps, prisma } from "@drivenx/db";
 
 import { SubmitButton } from "@/components/form";
 import { requirePermission } from "@/lib/auth";
@@ -50,6 +51,11 @@ export default async function CustomerDetailPage({
 
   if (!customer) notFound();
 
+  const [tIdentity, gaps] = await Promise.all([
+    getTranslations("customers.identity"),
+    customerIdentityGaps(customer.id, businessDate(new Date())),
+  ]);
+
   const canUpdate = principal.permissions.has("customer.update");
   const canDelete = principal.permissions.has("customer.delete");
 
@@ -69,6 +75,7 @@ export default async function CustomerDetailPage({
           </p>
           <h1>{customer.fullName}</h1>
           <p className="page-subtitle">
+            {customer.fullNameAr ? <><bdi lang="ar">{customer.fullNameAr}</bdi> · </> : null}
             <bdi>{customer.code}</bdi> · {statusLabel(customer.status)}
           </p>
         </div>
@@ -80,6 +87,13 @@ export default async function CustomerDetailPage({
       </header>
 
       <div className="page-body stack">
+        {gaps.length > 0 && principal.permissions.has("document.view") ? (
+          <div className="alert alert-error" data-testid="identity-gaps">
+            <strong>{tIdentity("notReady")}</strong>
+            <ul>{gaps.map((gap) => <li key={gap}>{tIdentity(`gaps.${gap}`)}</li>)}</ul>
+          </div>
+        ) : null}
+
         <div className="card">
           <div className="card-header">
             <h2>{t("detail.editTitle")}</h2>
@@ -90,7 +104,10 @@ export default async function CustomerDetailPage({
                 action={updateCustomer.bind(null, customer.id)}
                 submitLabelKey="save"
                 defaults={{
-                  fullName: customer.fullName,
+                  firstName: customer.firstName ?? splitFullName(customer.fullName).firstName,
+                  lastName: customer.lastName ?? splitFullName(customer.fullName).lastName,
+                  firstNameAr: customer.firstNameAr ?? "",
+                  lastNameAr: customer.lastNameAr ?? "",
                   mobile: customer.mobile,
                   email: customer.email ?? "",
                   dateOfBirth: dateInputValue(customer.dateOfBirth),

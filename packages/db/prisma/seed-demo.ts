@@ -29,8 +29,10 @@ import {
   addMonths,
   businessDate,
   compareIsoDates,
+  customerNames,
   expiryStatus,
   Money,
+  splitFullName,
   type IsoDate,
 } from "@drivenx/core";
 import { buildObjectKey, s3StorageFromEnv, type StorageAdapter } from "@drivenx/storage";
@@ -419,7 +421,7 @@ async function main(): Promise<void> {
       const customer = await prisma.customer.create({
         data: {
           code: await nextCustomerCode(),
-          fullName: person.fullName,
+          ...customerNames(splitFullName(person.fullName)),
           mobile: `+97150000010${index}`,
           email: `${person.key}@example.com`,
           nationality: person.nationality,
@@ -614,6 +616,82 @@ async function main(): Promise<void> {
     const danielEnd = fromDbDate(
       (await prisma.contract.findUniqueOrThrow({ where: { id: danielContract }, select: { endDate: true } })).endDate,
     );
+
+    // -- Documents, some of them about to run out ----------------------------------------
+    // Before the calendar starts: a contract is refused without an ID and a licence.
+    const categories = new Map(
+      (await prisma.documentCategory.findMany()).map((category) => [category.key, category]),
+    );
+    const attach = async (
+      ownerType: DocumentOwnerType,
+      ownerId: string,
+      categoryKey: string,
+      documentNumber: string,
+      expiresOn: IsoDate,
+      description: readonly string[],
+    ) => {
+      const category = categories.get(categoryKey);
+      if (!category) return;
+      const bytes = samplePdf(`${category.label} ${documentNumber}`, description);
+      const key = buildObjectKey(ownerType, ownerId, "application/pdf");
+      await storage.put({ key, bytes, mimeType: "application/pdf", fileName: `${categoryKey}.pdf` });
+      const expiryDate = toDbDate(expiresOn);
+      const state = expiryStatus(expiryDate, category.defaultReminderOffsets, new Date());
+      await prisma.document.create({
+        data: {
+          ownerType,
+          ownerId,
+          categoryId: category.id,
+          documentNumber,
+          issueDate: toDbDate(addMonths(expiresOn, -24)),
+          expiryDate,
+          issuingCountry: categoryKey === "driving_licence" ? "AE" : null,
+          fileKey: key,
+          fileName: `${categoryKey}.pdf`,
+          mimeType: "application/pdf",
+          sizeBytes: bytes.byteLength,
+          status: state === "expired" ? "EXPIRED" : state === "expiring" ? "EXPIRING" : "VALID",
+          reminderOffsets: category.defaultReminderOffsets,
+          uploadedById: operations,
+        },
+      });
+    };
+
+    const idExpiry: Record<CustomerKey | "aisha", IsoDate> = {
+      ahmed: on(19),
+      fatima: on(26),
+      // Within the month: the scan raises it.
+      rajesh: on(0, 18),
+      sara: on(14),
+      omar: on(22),
+      // Already expired: the most urgent alert on the list.
+      maria: on(0, -5),
+      yousef: on(31),
+      daniel: on(11),
+      aisha: on(17),
+    };
+    for (const [index, [person, expiresOn]] of Object.entries(idExpiry).entries()) {
+      await attach("CUSTOMER", customers[person as CustomerKey | "aisha"], "emirates_id", `784-19${80 + index}-${String(4021733 + index * 811)}-${index % 9}`, expiresOn, [
+        "Emirates ID (front and back)",
+      ]);
+    }
+    const licenceExpiry: typeof idExpiry = {
+      ahmed: on(30),
+      fatima: on(21),
+      rajesh: on(16),
+      sara: on(28),
+      // Inside the sixty-day warning.
+      omar: on(0, 40),
+      maria: on(9),
+      yousef: on(33),
+      daniel: on(12),
+      aisha: on(24),
+    };
+    for (const [index, [person, expiresOn]] of Object.entries(licenceExpiry).entries()) {
+      await attach("CUSTOMER", customers[person as CustomerKey | "aisha"], "driving_licence", `DXB-DL-${2210485 + index * 294158}`, expiresOn, [
+        "UAE driving licence (front and back)",
+      ]);
+    }
 
     // -- Replay the calendar -----------------------------------------------------
     const first = habits.map((habit) => habit.start).sort()[0] as IsoDate;
@@ -1000,67 +1078,7 @@ async function main(): Promise<void> {
       operations,
     );
 
-    // -- Documents, some of them about to run out ----------------------------------------
-    const categories = new Map(
-      (await prisma.documentCategory.findMany()).map((category) => [category.key, category]),
-    );
-    const attach = async (
-      ownerType: DocumentOwnerType,
-      ownerId: string,
-      categoryKey: string,
-      documentNumber: string,
-      expiresOn: IsoDate,
-      description: readonly string[],
-    ) => {
-      const category = categories.get(categoryKey);
-      if (!category) return;
-      const bytes = samplePdf(`${category.label} ${documentNumber}`, description);
-      const key = buildObjectKey(ownerType, ownerId, "application/pdf");
-      await storage.put({ key, bytes, mimeType: "application/pdf", fileName: `${categoryKey}.pdf` });
-      const expiryDate = toDbDate(expiresOn);
-      const state = expiryStatus(expiryDate, category.defaultReminderOffsets, new Date());
-      await prisma.document.create({
-        data: {
-          ownerType,
-          ownerId,
-          categoryId: category.id,
-          documentNumber,
-          issueDate: toDbDate(addMonths(expiresOn, -24)),
-          expiryDate,
-          fileKey: key,
-          fileName: `${categoryKey}.pdf`,
-          mimeType: "application/pdf",
-          sizeBytes: bytes.byteLength,
-          status: state === "expired" ? "EXPIRED" : state === "expiring" ? "EXPIRING" : "VALID",
-          reminderOffsets: category.defaultReminderOffsets,
-          uploadedById: operations,
-        },
-      });
-    };
-
-    const idExpiry: Record<CustomerKey | "aisha", IsoDate> = {
-      ahmed: on(19),
-      fatima: on(26),
-      // Within the month: the scan raises it.
-      rajesh: on(0, 18),
-      sara: on(14),
-      omar: on(22),
-      // Already expired: the most urgent alert on the list.
-      maria: on(0, -5),
-      yousef: on(31),
-      daniel: on(11),
-      aisha: on(17),
-    };
-    for (const [index, [person, expiresOn]] of Object.entries(idExpiry).entries()) {
-      await attach("CUSTOMER", customers[person as CustomerKey | "aisha"], "emirates_id", `784-19${80 + index}-${String(4021733 + index * 811)}-${index % 9}`, expiresOn, [
-        "Emirates ID (front and back)",
-      ]);
-    }
-    await attach("CUSTOMER", customers.ahmed, "driving_licence", "DXB-DL-2210485", on(30), ["UAE driving licence"]);
-    // Inside the sixty-day warning.
-    await attach("CUSTOMER", customers.omar, "driving_licence", "DXB-DL-3387120", on(0, 40), ["UAE driving licence"]);
-    await attach("CUSTOMER", customers.daniel, "driving_licence", "DXB-DL-4473019", on(12), ["UAE driving licence"]);
-
+    // -- Registration papers and trade licences ---------------------------------------
     const mulkiyaExpiry: Partial<Record<VehicleKey, IsoDate>> = {
       landcruiser: on(10),
       patrol: on(9),

@@ -51,6 +51,7 @@ export {
   VehicleStatusManagedByContractError,
   type NewVehicle,
 } from "./fleet";
+export { customerIdentityGaps } from "./identity";
 export {
   activateContract,
   ContractRuleError,

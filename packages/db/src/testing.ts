@@ -45,6 +45,39 @@ export async function truncateAll(): Promise<void> {
 }
 
 /**
+ * Put a valid Emirates ID and driving licence on file, which a contract needs before it can
+ * start. Returns the id it was given, so a customer can be created and papered in one go.
+ */
+export async function withIdentity(customerId: string): Promise<string> {
+  for (const [key, label] of [
+    ["emirates_id", "Emirates ID"],
+    ["driving_licence", "Driving licence"],
+  ] as const) {
+    const category = await prisma.documentCategory.upsert({
+      where: { key },
+      update: {},
+      create: { key, label, appliesTo: ["CUSTOMER"], isSystem: true },
+    });
+    await prisma.document.create({
+      data: {
+        ownerType: "CUSTOMER",
+        ownerId: customerId,
+        categoryId: category.id,
+        documentNumber: `${key}-${customerId}`,
+        issueDate: new Date("2020-01-01T00:00:00Z"),
+        expiryDate: new Date("2099-12-31T00:00:00Z"),
+        issuingCountry: "AE",
+        fileKey: `customer/${customerId}/${key}.pdf`,
+        fileName: `${key}.pdf`,
+        mimeType: "application/pdf",
+        sizeBytes: 1,
+      },
+    });
+  }
+  return customerId;
+}
+
+/**
  * Guard against a catastrophic misconfiguration: if DATABASE_URL somehow points at a
  * non-test database, truncating every table would destroy real data. Called once at
  * setup.

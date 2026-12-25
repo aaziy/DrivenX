@@ -15,6 +15,7 @@ import { createVehicle } from "./fleet";
 import { prisma } from "./index";
 import { customerStatement, supplierStatement } from "./statements";
 import { raiseDueSupplierInvoices, recordSupplierPayment } from "./supplier-invoices";
+import { withIdentity } from "./testing";
 
 const aed = (value: string) => Money.parse(value);
 
@@ -60,9 +61,11 @@ async function contract(ownershipType: "COMPANY_OWNED" | "B2B_SUPPLIER") {
 }
 
 beforeEach(async () => {
-  customerId = (
-    await prisma.customer.create({ data: { code: `CUS-T${Date.now()}`, fullName: "Mariam", mobile: "+971501234571" } })
-  ).id;
+  customerId = await withIdentity(
+    (
+      await prisma.customer.create({ data: { code: `CUS-T${Date.now()}`, fullName: "Mariam", mobile: "+971501234571" } })
+    ).id,
+  );
   supplierId = (await prisma.supplier.create({ data: { code: `SUP-T${Date.now()}`, companyName: "Gulf Lease" } })).id;
 });
 

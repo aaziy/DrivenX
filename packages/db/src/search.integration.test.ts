@@ -159,6 +159,13 @@ describe("globalSearch", () => {
     expect(await globalSearch("Suwaidi")).toEqual([]);
   });
 
+  it("finds a customer by their Arabic name", async () => {
+    const customer = await prisma.customer.findFirstOrThrow({ where: { code: "CUS-00042" } });
+    await prisma.customer.update({ where: { id: customer.id }, data: { fullNameAr: "خالد السويدي" } });
+
+    expect((await globalSearch("السويدي")).map((hit) => hit.id)).toEqual([customer.id]);
+  });
+
   it("returns nothing for a query too short to mean anything", async () => {
     // A single character matches most of the database and answers no question.
     expect(await globalSearch("a")).toEqual([]);

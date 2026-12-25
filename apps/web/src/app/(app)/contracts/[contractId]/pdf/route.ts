@@ -2,7 +2,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { createTranslator } from "next-intl";
 
 import { can } from "@drivenx/auth";
-import { buildSchedule, businessDate, Money, type ChargeType } from "@drivenx/core";
+import { buildSchedule, businessDate, Money, toArabicName, type ChargeType } from "@drivenx/core";
 import { fromDbDate, prisma } from "@drivenx/db";
 
 import { intlLocale, isLocale, TIME_ZONE, type AppLocale } from "@/i18n/config";
@@ -130,7 +130,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cont
     draft: contract.status === "DRAFT" || contract.status === "PENDING",
     generatedOn: date(new Date(`${businessDate(new Date())}T00:00:00Z`)),
     customer: {
-      name: customer.fullName,
+      name: locale === "ar" ? (customer.fullNameAr ?? toArabicName(customer.fullName)) : customer.fullName,
       code: customer.code,
       mobile: customer.mobile,
       email: customer.email,

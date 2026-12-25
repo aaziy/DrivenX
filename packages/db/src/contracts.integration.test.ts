@@ -23,6 +23,7 @@ import {
 } from "./contracts";
 import { createVehicle } from "./fleet";
 import { prisma } from "./index";
+import { withIdentity } from "./testing";
 
 const aed = (value: string) => Money.parse(value);
 
@@ -68,9 +69,11 @@ async function revenue(contractId: string) {
 }
 
 beforeEach(async () => {
-  customerId = (
-    await prisma.customer.create({ data: { code: `CUS-C${Date.now()}`, fullName: "Ahmed", mobile: "+971501234567" } })
-  ).id;
+  customerId = await withIdentity(
+    (
+      await prisma.customer.create({ data: { code: `CUS-C${Date.now()}`, fullName: "Ahmed", mobile: "+971501234567" } })
+    ).id,
+  );
   supplierId = (await prisma.supplier.create({ data: { code: `SUP-C${Date.now()}`, companyName: "Gulf Motors" } })).id;
 });
 
@@ -208,6 +211,52 @@ describe("activation", () => {
     await expect(activateContract(draft.id, { actorId: null, today: "2026-01-01" })).rejects.toMatchObject({
       name: "IllegalContractTransitionError",
     });
+  });
+});
+
+describe("identity documents before a contract starts", () => {
+  const TODAY = "2026-01-01";
+
+  it("refuses a customer with nothing on file, and leaves the contract a draft", async () => {
+    const vehicle = await car();
+    await prisma.document.deleteMany({ where: { ownerId: customerId } });
+    const draft = await createContract(contract(vehicle.id), null);
+
+    await expect(activateContract(draft.id, { actorId: null, today: TODAY })).rejects.toMatchObject({
+      code: "customerDocuments",
+      gaps: ["idMissing", "licenceMissing"],
+    });
+    const after = await prisma.contract.findUniqueOrThrow({ where: { id: draft.id } });
+    expect(after.status).toBe("DRAFT");
+    expect(await prisma.installment.count({ where: { contractId: draft.id } })).toBe(0);
+  });
+
+  it("does not count a removed or replaced document", async () => {
+    const vehicle = await car();
+    const draft = await createContract(contract(vehicle.id), null);
+    await prisma.document.updateMany({
+      where: { ownerId: customerId, category: { key: "driving_licence" } },
+      data: { deletedAt: new Date() },
+    });
+    await prisma.document.updateMany({
+      where: { ownerId: customerId, category: { key: "emirates_id" } },
+      data: { status: "REPLACED" },
+    });
+    await expect(activateContract(draft.id, { actorId: null, today: TODAY })).rejects.toMatchObject({
+      gaps: ["idMissing", "licenceMissing"],
+    });
+  });
+
+  it("refuses an expired licence and accepts it once renewed", async () => {
+    const vehicle = await car();
+    const draft = await createContract(contract(vehicle.id), null);
+    const licence = { ownerId: customerId, category: { key: "driving_licence" } };
+    await prisma.document.updateMany({ where: licence, data: { expiryDate: new Date("2025-12-31T00:00:00Z") } });
+    await expect(activateContract(draft.id, { actorId: null, today: TODAY })).rejects.toMatchObject({
+      gaps: ["licenceExpired"],
+    });
+    await prisma.document.updateMany({ where: licence, data: { expiryDate: new Date("2026-01-01T00:00:00Z") } });
+    await expect(activateContract(draft.id, { actorId: null, today: TODAY })).resolves.toMatchObject({ issued: 1 });
   });
 });
 

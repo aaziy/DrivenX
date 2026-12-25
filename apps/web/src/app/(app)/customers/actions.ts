@@ -4,15 +4,20 @@ import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
-import { normaliseUaeMobile } from "@drivenx/core";
+import { customerNames, normaliseUaeMobile } from "@drivenx/core";
 import { nextCustomerCode, prisma } from "@drivenx/db";
 
 import { asActor, requirePermission } from "@/lib/auth";
+import { discardFiles, newRecordId, recordDocument, storeFiles, type StoredFile } from "@/lib/document-files";
 import { toUserMessage } from "@/lib/log";
+
+import { readIdentityDocuments, type IdentityUpload } from "./identity-documents";
 
 export interface CustomerFormState {
   error?: string;
   success?: string;
+  /** Changes on each successful save, so the fields start afresh. */
+  version?: number;
 }
 
 const PARTY_STATUSES = ["ACTIVE", "INACTIVE", "BLACKLISTED"] as const;
@@ -28,7 +33,10 @@ async function customerSchema() {
   const t = await getTranslations("customers.errors");
 
   return z.object({
-    fullName: z.string().trim().min(2, t("fullName")),
+    firstName: z.string().trim().min(1, t("firstName")),
+    lastName: z.string().trim().min(1, t("lastName")),
+    firstNameAr: arabicName(t("arabicName")),
+    lastNameAr: arabicName(t("arabicName")),
     mobile: z
       .string()
       .trim()
@@ -49,6 +57,11 @@ async function customerSchema() {
   });
 }
 
+/** Blank is fine — it is spelled out from the English — but Latin letters here are a slip. */
+function arabicName(message: string) {
+  return z.string().trim().regex(/^[^A-Za-z]*$/, message);
+}
+
 function emptyToNull() {
   return z
     .string()
@@ -59,7 +72,10 @@ function emptyToNull() {
 
 function readForm(formData: FormData) {
   return {
-    fullName: formData.get("fullName") ?? "",
+    firstName: formData.get("firstName") ?? "",
+    lastName: formData.get("lastName") ?? "",
+    firstNameAr: formData.get("firstNameAr") ?? "",
+    lastNameAr: formData.get("lastNameAr") ?? "",
     mobile: formData.get("mobile") ?? "",
     email: formData.get("email") ?? "",
     dateOfBirth: formData.get("dateOfBirth") ?? "",
@@ -89,22 +105,59 @@ export async function createCustomer(
     return { error: parsed.error.issues[0]?.message ?? tc("checkDetails") };
   }
 
+  let uploads: IdentityUpload[] = [];
+  if (principal.permissions.has("document.upload")) {
+    const identity = await readIdentityDocuments(formData);
+    if (identity.error !== undefined) return { error: identity.error };
+    uploads = identity.uploads;
+  }
+
+  const names = customerNames(parsed.data);
+  const customerId = newRecordId();
+  const stored: StoredFile[] = [];
   try {
+    const files: Array<{ front: StoredFile; back: StoredFile | null }> = [];
+    for (const { front, back } of uploads) {
+      const [frontFile, backFile] = await storeFiles("CUSTOMER", customerId, back ? [front, back] : [front]);
+      stored.push(frontFile!, ...(backFile ? [backFile] : []));
+      files.push({ front: frontFile!, back: backFile ?? null });
+    }
+    const categories = uploads.length
+      ? await prisma.documentCategory.findMany({ where: { key: { in: uploads.map((u) => u.section) } } })
+      : [];
+
+    // The customer and their documents together or not at all: a customer saved without
+    // the scans staff just chose would be added a second time.
     await asActor(principal, async () => {
-      await prisma.customer.create({
-        data: {
-          ...parsed.data,
-          code: await nextCustomerCode(),
-          createdById: principal.id,
-        },
+      const code = await nextCustomerCode();
+      await prisma.$transaction(async (tx) => {
+        await tx.customer.create({
+          data: { ...parsed.data, ...names, id: customerId, code, createdById: principal.id },
+        });
+        for (const [index, upload] of uploads.entries()) {
+          const category = categories.find((candidate) => candidate.key === upload.section);
+          if (!category) throw new Error(`Document category ${upload.section} is missing`);
+          await recordDocument(tx, {
+            ownerType: "CUSTOMER",
+            ownerId: customerId,
+            category,
+            documentNumber: upload.documentNumber,
+            issueDate: upload.issueDate,
+            expiryDate: upload.expiryDate,
+            issuingCountry: upload.issuingCountry,
+            uploadedById: principal.id,
+            ...files[index]!,
+          });
+        }
       });
     });
   } catch (error) {
+    await discardFiles(stored);
     return { error: await toUserMessage("createCustomer", error) };
   }
 
   revalidatePath("/customers");
-  return { success: t("created", { name: parsed.data.fullName }) };
+  return { success: t("created", { name: names.fullName }), version: Date.now() };
 }
 
 export async function updateCustomer(
@@ -136,7 +189,7 @@ export async function updateCustomer(
 
   try {
     await asActor(principal, async () => {
-      await prisma.customer.update({ where: { id: customerId }, data: parsed.data });
+      await prisma.customer.update({ where: { id: customerId }, data: { ...parsed.data, ...customerNames(parsed.data) } });
     });
   } catch (error) {
     return { error: await toUserMessage("updateCustomer", error) };
@@ -144,7 +197,7 @@ export async function updateCustomer(
 
   revalidatePath("/customers");
   revalidatePath(`/customers/${customerId}`);
-  return { success: t("updated") };
+  return { success: t("updated"), version: Date.now() };
 }
 
 export async function setCustomerStatus(customerId: string, formData: FormData): Promise<void> {

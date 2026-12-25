@@ -66,8 +66,19 @@ in-app alerts, because they are the record that something was noticed at all.
 
 ## Customers, suppliers and their documents
 
-Add a customer with at least a name and a mobile number; everything else can follow. The
+Add a customer with at least a first name, last name and mobile number; everything else can
+follow. The
 customer number is allocated automatically and is never reused.
+
+The Arabic name fills itself in from the English one. It is a spelling, not a certified
+translation, so check it against the customer's ID and correct it if needed. It is the name
+printed on the Arabic contract.
+
+**A contract cannot start until the customer has an ID and a driving licence on file.** The
+ID can be an Emirates ID or a passport. Each needs its number, issue and expiry dates and a
+scan (front and back for cards, or one PDF with both), must not have expired, and the licence
+also needs its issuing country. The customer and contract pages list whatever is missing.
+Running contracts are not affected when a document expires; the usual alerts are raised.
 
 Upload documents — Emirates ID, licence, passport, visa, trade licence — with their expiry
 date. **The expiry date is the entire point.** A document without one is stored but never

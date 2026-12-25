@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 
-import { daysUntilExpiry, expiryStatus, type ExpiryStatus } from "@drivenx/core";
+import { countryOptions, daysUntilExpiry, expiryStatus, hasTwoSides, LICENCE_KEY, type ExpiryStatus } from "@drivenx/core";
 import { prisma, type DocumentOwnerType } from "@drivenx/db";
 
 import { SubmitButton } from "@/components/form";
@@ -30,6 +30,8 @@ export async function DocumentsCard({
   canDelete: boolean;
 }) {
   const now = new Date();
+  const countries = countryOptions(await getLocale());
+  const countryName = (code: string) => countries.find((country) => country.code === code)?.name ?? code;
 
   const [t, tCat, format, documents, categories] = await Promise.all([
     getTranslations("documents"),
@@ -81,7 +83,10 @@ export async function DocumentsCard({
               id: category.id,
               label: categoryLabel(category),
               requiresExpiry: category.requiresExpiry,
+              twoSides: hasTwoSides(category.key),
+              asksCountry: category.key === LICENCE_KEY,
             }))}
+            countries={countries}
             limitMb={Math.floor(maxUploadBytes() / (1024 * 1024))}
           />
         </div>
@@ -126,6 +131,18 @@ export async function DocumentsCard({
                       ) : (
                         <span className="muted">{t("expiry.none")}</span>
                       )}
+                      {document.issueDate ? (
+                        <div className="muted" style={{ fontSize: 12.5 }}>
+                          {t("issuedOn", {
+                            date: format.dateTime(document.issueDate, { dateStyle: "medium", timeZone: "UTC" }),
+                          })}
+                        </div>
+                      ) : null}
+                      {document.issuingCountry ? (
+                        <div className="muted" style={{ fontSize: 12.5 }}>
+                          {countryName(document.issuingCountry)}
+                        </div>
+                      ) : null}
                     </td>
                     <td>
                       {document.expiryDate ? (
@@ -159,6 +176,15 @@ export async function DocumentsCard({
                         >
                           {t("actions.download")}
                         </Link>
+                        {document.backFileKey ? (
+                          <Link
+                            className="btn-secondary"
+                            href={`/documents/${document.id}/download?side=back`}
+                            prefetch={false}
+                          >
+                            {t("actions.downloadBack")}
+                          </Link>
+                        ) : null}
                         {canDelete ? (
                           <form action={deleteDocument.bind(null, document.id)}>
                             <SubmitButton variant="secondary" pendingLabel={t("actions.deleting")}>

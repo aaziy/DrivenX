@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { PERSONAS, signInExpectingSuccess, signOut } from "./helpers";
+import { fillCustomerName, PERSONAS, signInExpectingSuccess, signOut } from "./helpers";
 
 /**
  * Global search (P1A-09, SOW §16).
@@ -19,7 +19,7 @@ async function searchFor(page: Page, query: string): Promise<void> {
 
 async function createCustomer(page: Page, name: string, mobile: string): Promise<void> {
   await page.goto("/customers");
-  await page.getByLabel("Full name").fill(name);
+  await fillCustomerName(page, name);
   await page.getByLabel("Mobile").fill(mobile);
   await page.getByRole("button", { name: "Add customer" }).click();
   await expect(page.locator(".alert-success")).toBeVisible();

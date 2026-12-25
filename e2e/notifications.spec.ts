@@ -2,7 +2,7 @@ import { execSync } from "node:child_process";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { PERSONAS, signInExpectingSuccess } from "./helpers";
+import { fillCustomerName, PERSONAS, signInExpectingSuccess } from "./helpers";
 
 /**
  * Notifications (P1A-07 and P1A-08) — the milestone's stated journey, end to end:
@@ -32,7 +32,7 @@ async function customerWithExpiringId(page: Page): Promise<string> {
   const name = `E2E Expiry ${Date.now()}`;
 
   await page.goto("/customers");
-  await page.getByLabel("Full name").fill(name);
+  await fillCustomerName(page, name);
   await page.getByLabel("Mobile").fill("056 444 3322");
   await page.getByRole("button", { name: "Add customer" }).click();
   await expect(page.locator(".alert-success")).toBeVisible();

@@ -25,7 +25,7 @@ import {
 } from "../src/kpis";
 import { profitReport, REPORT_DIMENSIONS } from "../src/reports";
 import { raiseDueSupplierInvoices } from "../src/supplier-invoices";
-import { assertTestDatabase, truncateAll } from "../src/testing";
+import { assertTestDatabase, truncateAll, withIdentity } from "../src/testing";
 
 const CONTRACTS = Number(process.argv[2] ?? 1000);
 const RUNS = 20;
@@ -39,6 +39,7 @@ async function seed() {
     const customer = await prisma.customer.create({
       data: { code: `CUS-B${i}`, fullName: `Bench Customer ${i}`, mobile: `+97150${String(1000000 + i)}` },
     });
+    await withIdentity(customer.id);
     const vehicle = await createVehicle(
       {
         make: "Toyota",

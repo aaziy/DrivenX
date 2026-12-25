@@ -14,6 +14,7 @@ import { createVehicle } from "./fleet";
 import { prisma } from "./index";
 import { contractCounts, fleetCounts, monthResult, overdueInstallments, payables, receivables } from "./kpis";
 import { raiseDueSupplierInvoices } from "./supplier-invoices";
+import { withIdentity } from "./testing";
 
 const aed = (value: string) => Money.parse(value);
 
@@ -51,9 +52,11 @@ async function contractOn(vehicleId: string, type: "LONG_TERM_RENTAL" | "LEASE_T
 }
 
 beforeEach(async () => {
-  customerId = (
-    await prisma.customer.create({ data: { code: `CUS-K${Date.now()}`, fullName: "Noura", mobile: "+971501234569" } })
-  ).id;
+  customerId = await withIdentity(
+    (
+      await prisma.customer.create({ data: { code: `CUS-K${Date.now()}`, fullName: "Noura", mobile: "+971501234569" } })
+    ).id,
+  );
   supplierId = (await prisma.supplier.create({ data: { code: `SUP-K${Date.now()}`, companyName: "Desert Fleet" } })).id;
 });
 

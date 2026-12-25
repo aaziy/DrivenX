@@ -16,6 +16,7 @@ import { prisma } from "./index";
 import { cancelPolicy, createPolicy, currentPolicy, InsuranceRuleError, policiesDueForRenewal, policyState } from "./insurance";
 import { monthResult } from "./kpis";
 import { profitReport } from "./reports";
+import { withIdentity } from "./testing";
 
 const aed = (value: string) => Money.parse(value);
 
@@ -25,9 +26,11 @@ let serial = 0;
 
 beforeEach(async () => {
   serial += 1;
-  customerId = (
-    await prisma.customer.create({ data: { code: `CUS-I${Date.now()}`, fullName: "Yousef", mobile: "+971501234599" } })
-  ).id;
+  customerId = await withIdentity(
+    (
+      await prisma.customer.create({ data: { code: `CUS-I${Date.now()}`, fullName: "Yousef", mobile: "+971501234599" } })
+    ).id,
+  );
   vehicleId = (
     await createVehicle(
       {

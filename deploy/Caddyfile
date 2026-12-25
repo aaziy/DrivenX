@@ -3,10 +3,10 @@
 {$APP_DOMAIN} {
 	encode zstd gzip
 
-	# S3_MAX_UPLOAD_BYTES (10 MB) plus the rest of the form. Matches the limit in
+	# Six files of S3_MAX_UPLOAD_BYTES (10 MB) plus the rest of the form. Matches the limit in
 	# apps/web/next.config.ts; a request over it is refused here, before it reaches the app.
 	request_body {
-		max_size 14MB
+		max_size 66MB
 	}
 
 	header {

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 
 import { businessDate, EDITABLE_CONTRACT_STATUSES, Money, type ContractStatus } from "@drivenx/core";
-import { prisma, settlementTotals } from "@drivenx/db";
+import { customerIdentityGaps, prisma, settlementTotals } from "@drivenx/db";
 
 import { currentLocale } from "@/i18n/locale";
 import { requirePermission } from "@/lib/auth";
@@ -81,13 +81,19 @@ export default async function ContractPage({ params }: { params: Promise<{ contr
     }),
   ]);
 
-  const [tSettle, settled] = await Promise.all([getTranslations("settlements"), settlementTotals(contractId)]);
+  const [tSettle, tGaps, settled] = await Promise.all([
+    getTranslations("settlements"),
+    getTranslations("customers.identity"),
+    settlementTotals(contractId),
+  ]);
 
   if (!contract) notFound();
   const locale = await currentLocale();
 
   const can = (key: Parameters<typeof principal.permissions.has>[0]) => principal.permissions.has(key);
   const today = businessDate(new Date());
+  const awaitingStart = EDITABLE_CONTRACT_STATUSES.includes(contract.status as ContractStatus) && can("contract.activate");
+  const gaps = awaitingStart ? await customerIdentityGaps(contract.customer.id, today) : [];
   // DATE columns come back at UTC midnight; format them in UTC so no zone shifts the day.
   const day = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeZone: "UTC" });
 
@@ -192,9 +198,16 @@ export default async function ContractPage({ params }: { params: Promise<{ contr
             </table>
             <p className="muted" style={{ fontSize: 12.5, marginBlockStart: 10 }}>{t("detail.vatNote")}</p>
 
-            {EDITABLE_CONTRACT_STATUSES.includes(contract.status as ContractStatus) && can("contract.activate") ? (
+            {awaitingStart ? (
               <div style={{ marginBlockStart: 14 }}>
                 <p className="muted">{t("detail.activateHint")}</p>
+                {gaps.length > 0 ? (
+                  <div className="alert alert-error">
+                    <strong>{tGaps("contractBlocked")}</strong>
+                    <ul>{gaps.map((gap) => <li key={gap}>{tGaps(`gaps.${gap}`)}</li>)}</ul>
+                    <Link href={`/customers/${contract.customer.id}`}>{tGaps("openCustomer")}</Link>
+                  </div>
+                ) : null}
                 <ActivateForm action={activateContractAction.bind(null, contract.id)} />
               </div>
             ) : null}

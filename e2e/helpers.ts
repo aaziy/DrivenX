@@ -128,3 +128,28 @@ export async function setRolePermission(
   await expect(page.locator(".alert-success")).toBeVisible();
   return true;
 }
+
+/** A real PDF header, padded so the file is not trivially small. One PDF holds both sides. */
+export const SAMPLE_PDF = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(2048, 0x20)]);
+
+/** First and last name on the Add customer form, from one "First Last" string. */
+export async function fillCustomerName(page: Page, fullName: string): Promise<void> {
+  const [first = "", ...rest] = fullName.split(" ");
+  await page.getByRole("textbox", { name: "First name", exact: true }).fill(first);
+  await page.getByRole("textbox", { name: "Last name", exact: true }).fill(rest.join(" "));
+}
+
+/** An Emirates ID and a licence on the Add customer form, which a contract needs to start. */
+export async function fillIdentity(page: Page): Promise<void> {
+  for (const [name, number] of [
+    ["Emirates ID", "784-1990-1234567-1"],
+    ["Driving licence", "DXB-1234567"],
+  ] as const) {
+    const section = page.getByRole("group", { name, exact: true });
+    await section.getByLabel(/number/).fill(number);
+    await section.getByLabel("Issue date").fill("2024-01-01");
+    await section.getByLabel("Expiry date").fill("2035-01-01");
+    await section.getByLabel("Front").setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: SAMPLE_PDF });
+  }
+  await page.getByLabel("Issued by (country)").first().selectOption("AE");
+}

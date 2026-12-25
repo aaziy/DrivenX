@@ -23,12 +23,14 @@ import {
   installmentStatus,
   type ChargeType,
   type ContractTerms,
+  type IdentityGap,
   type IsoDate,
 } from "@drivenx/core";
 
 import type { ContractStatus, ContractType, PaymentMethod } from "../generated/client";
 import type { Tx } from "./tx";
 import { fromDbDate, toDbDate } from "./dates";
+import { customerIdentityGaps } from "./identity";
 import { prisma } from "./index";
 import { postToLedger } from "./ledger";
 import { raiseDueSupplierInvoicesForContract, writeSupplierSchedule } from "./supplier-invoices";
@@ -36,6 +38,7 @@ import { raiseDueSupplierInvoicesForContract, writeSupplierSchedule } from "./su
 export type ContractRuleCode =
   | "customerNotFound"
   | "customerBlacklisted"
+  | "customerDocuments"
   | "vehicleNotFound"
   | "leasedCarNotLeaseToOwn"
   | "buyoutOnlyOnLeaseToOwn"
@@ -52,7 +55,11 @@ export type ContractRuleCode =
   | "supplierCostMissing";
 
 export class ContractRuleError extends Error {
-  constructor(readonly code: ContractRuleCode) {
+  constructor(
+    readonly code: ContractRuleCode,
+    /** For `customerDocuments`: which are missing, incomplete or expired. */
+    readonly gaps: readonly IdentityGap[] = [],
+  ) {
     super(`Contract refused: ${code}`);
     this.name = "ContractRuleError";
   }
@@ -327,6 +334,10 @@ export async function activateContract(
           throw new ContractRuleError("customerBlacklisted");
 
         assertContractTransition(contract.status, "ACTIVE");
+
+        // Nobody drives away without an ID and a licence on file, in date (2026-12-25).
+        const gaps = await customerIdentityGaps(contract.customerId, options.today, tx);
+        if (gaps.length > 0) throw new ContractRuleError("customerDocuments", gaps);
 
         const vehicleTarget = contract.type === "LEASE_TO_OWN" ? "LEASE_TO_OWN" : "RENTED";
         // Throws IllegalVehicleTransitionError for a sold car, one in the workshop, or a

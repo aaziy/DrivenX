@@ -26,6 +26,7 @@ import {
   type NewHandover,
 } from "./handovers";
 import { prisma } from "./index";
+import { withIdentity } from "./testing";
 
 const aed = (value: string) => Money.parse(value);
 
@@ -88,15 +89,17 @@ const SIGNATURES = {
 };
 
 beforeEach(async () => {
-  customerId = (
-    await prisma.customer.create({
-      data: {
-        code: `CUS-H${Date.now()}${serial}`,
-        fullName: "Fatima Al Marri",
-        mobile: "+971501234588",
-      },
-    })
-  ).id;
+  customerId = await withIdentity(
+    (
+      await prisma.customer.create({
+        data: {
+          code: `CUS-H${Date.now()}${serial}`,
+          fullName: "Fatima Al Marri",
+          mobile: "+971501234588",
+        },
+      })
+    ).id,
+  );
   vehicleId = (await car()).id;
   contractId = await liveContract();
 });

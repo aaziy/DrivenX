@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { PERSONAS, signInExpectingSuccess } from "./helpers";
+import { fillCustomerName, fillIdentity, PERSONAS, signInExpectingSuccess } from "./helpers";
 
 /**
  * Handover and return (P2-01 – P2-04, SOW §12), through the screens.
@@ -40,8 +40,9 @@ async function liveContract(page: Page) {
   const plate = stamp.slice(-5);
 
   await page.goto("/customers");
-  await page.getByLabel("Full name").fill(name);
+  await fillCustomerName(page, name);
   await page.getByLabel("Mobile").fill("050 765 4321");
+  await fillIdentity(page);
   await page.getByRole("button", { name: "Add customer" }).click();
   await expect(page.locator(".alert-success")).toBeVisible();
 

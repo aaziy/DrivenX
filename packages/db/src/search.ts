@@ -88,9 +88,11 @@ export async function globalSearch(
              NULL::text AS owner_type, NULL::text AS owner_id,
              GREATEST(
                similarity(c.full_name, ${query}),
+               similarity(COALESCE(c.full_name_ar, ''), ${query}),
                similarity(c.code, ${query}),
                CASE WHEN c.code = ${codeExact} THEN 1.0 ELSE 0 END,
                CASE WHEN c.full_name ILIKE ${like}
+                      OR COALESCE(c.full_name_ar, '') ILIKE ${like}
                       OR c.code ILIKE ${like}
                       OR c.mobile ILIKE ${mobileLike}
                       OR COALESCE(c.email, '') ILIKE ${like}
@@ -99,6 +101,7 @@ export async function globalSearch(
       FROM customers c
       WHERE c.deleted_at IS NULL
         AND (c.full_name ILIKE ${like}
+             OR COALESCE(c.full_name_ar, '') ILIKE ${like}
              OR c.code ILIKE ${like}
              OR c.code = ${codeExact}
              OR c.mobile ILIKE ${mobileLike}

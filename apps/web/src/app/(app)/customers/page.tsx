@@ -23,6 +23,7 @@ type CustomerRow = {
   id: string;
   code: string;
   fullName: string;
+  fullNameAr: string | null;
   mobile: string;
   email: string | null;
   status: PartyStatus;
@@ -44,6 +45,7 @@ function searchFilter(query: string) {
 
   return [
     { fullName: { contains: query, mode: "insensitive" as const } },
+    { fullNameAr: { contains: query } },
     { code: { contains: query, mode: "insensitive" as const } },
     { email: { contains: query, mode: "insensitive" as const } },
     // The last nine digits are the number itself, whatever prefix was typed with it.
@@ -83,6 +85,7 @@ export default async function CustomersPage({
         id: true,
         code: true,
         fullName: true,
+        fullNameAr: true,
         mobile: true,
         email: true,
         status: true,
@@ -122,6 +125,11 @@ export default async function CustomersPage({
       render: (customer) => (
         <>
           <div style={{ fontWeight: 560 }}>{customer.fullName}</div>
+          {customer.fullNameAr ? (
+            <div className="muted" style={{ fontSize: 12.5 }}>
+              <bdi lang="ar">{customer.fullNameAr}</bdi>
+            </div>
+          ) : null}
           {customer.email ? (
             <div className="muted" style={{ fontSize: 12.5 }}>
               <bdi>{customer.email}</bdi>
@@ -165,7 +173,7 @@ export default async function CustomersPage({
       </header>
 
       <div className="page-body stack">
-        {canCreate ? <CreateCustomerCard /> : null}
+        {canCreate ? <CreateCustomerCard canUpload={principal.permissions.has("document.upload")} /> : null}
 
         <div className="card">
           <div className="card-header">

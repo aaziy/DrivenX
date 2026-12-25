@@ -2,7 +2,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { createTranslator } from "next-intl";
 
 import { can } from "@drivenx/auth";
-import { formatFuelEighths, severityRank } from "@drivenx/core";
+import { formatFuelEighths, severityRank, toArabicName } from "@drivenx/core";
 import { handoverById } from "@drivenx/db";
 
 import { intlLocale, isLocale, TIME_ZONE, type AppLocale } from "@/i18n/config";
@@ -90,7 +90,7 @@ export async function GET(
     contractNumber: contract.number,
     generatedOn: day.format(new Date()),
     occurredAt: moment.format(handover.occurredAt),
-    customer: { name: customer.fullName, code: customer.code, mobile: customer.mobile },
+    customer: { name: locale === "ar" ? (customer.fullNameAr ?? toArabicName(customer.fullName)) : customer.fullName, code: customer.code, mobile: customer.mobile },
     vehicle: {
       description: `${vehicle.make} ${vehicle.model} ${vehicle.year}`,
       code: vehicle.code,

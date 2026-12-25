@@ -18,6 +18,7 @@ import { createVehicle } from "./fleet";
 import { prisma } from "./index";
 import { recordMaintenance } from "./maintenance";
 import { categoryTotals, profitReport, vehicleLifetime } from "./reports";
+import { withIdentity } from "./testing";
 
 const aed = (value: string) => Money.parse(value);
 
@@ -111,11 +112,13 @@ async function aBusyYear() {
 
 beforeEach(async () => {
   serial += 1;
-  customerId = (
-    await prisma.customer.create({
-      data: { code: `CUS-L${Date.now()}${serial}`, fullName: "Hassan Nouri", mobile: "+971501234572" },
-    })
-  ).id;
+  customerId = await withIdentity(
+    (
+      await prisma.customer.create({
+        data: { code: `CUS-L${Date.now()}${serial}`, fullName: "Hassan Nouri", mobile: "+971501234572" },
+      })
+    ).id,
+  );
   vehicleId = (await car()).id;
 });
 

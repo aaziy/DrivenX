@@ -284,7 +284,8 @@
       "allowance": "Enter the mileage allowance as a whole number of kilometres.",
       "receivedOn": "Enter the date it was received.",
       "method": "Choose how it was paid.",
-      "supplierCostMissing": "This car is leased from a supplier but has no monthly cost recorded. Add it on the vehicle, then activate."
+      "supplierCostMissing": "This car is leased from a supplier but has no monthly cost recorded. Add it on the vehicle, then activate.",
+      "customerDocuments": "This contract cannot start yet. {list} Add documents on the customer’s page."
     },
     "supplier": {
       "title": "Supplier payments",
@@ -696,12 +697,18 @@
       "expiryDate": "Expiry date",
       "notes": "Notes",
       "submit": "Attach document",
-      "submitting": "Uploading…"
+      "submitting": "Uploading…",
+      "fileFront": "File (front)",
+      "backFile": "Back of the card",
+      "backFileHint": "Not needed if one PDF has both sides.",
+      "issuingCountry": "Issued by (country)",
+      "chooseCountry": "Choose a country…"
     },
     "actions": {
       "download": "Download",
       "delete": "Remove",
-      "deleting": "Removing…"
+      "deleting": "Removing…",
+      "downloadBack": "Download back"
     },
     "uploaded": "Attached {name}.",
     "deleted": "Document removed.",
@@ -712,7 +719,8 @@
       "expiryRequired": "This document type needs an expiry date.",
       "notFound": "That document no longer exists.",
       "ownerNotFound": "That record no longer exists."
-    }
+    },
+    "issuedOn": "Issued {date}"
   },
   "customers": {
     "title": "Customers",
@@ -746,7 +754,11 @@
       "apply": "Search"
     },
     "form": {
-      "fullName": "Full name",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "firstNameAr": "Arabic first name",
+      "lastNameAr": "Arabic last name",
+      "arabicHint": "Filled in from the English. Check it, and correct it if needed.",
       "mobile": "Mobile",
       "mobileHint": "UAE mobile, for example 050 123 4567.",
       "email": "Email",
@@ -776,10 +788,61 @@
       "deleting": "Removing…"
     },
     "errors": {
-      "fullName": "Enter the customer’s full name.",
+      "firstName": "Enter the customer’s first name.",
+      "lastName": "Enter the customer’s last name.",
+      "arabicName": "Write the Arabic name in Arabic letters, or leave it blank.",
       "mobile": "Enter a UAE mobile number, for example 050 123 4567.",
       "email": "Enter a valid email address.",
       "notFound": "That customer no longer exists."
+    },
+    "identity": {
+      "idTitle": "Emirates ID or passport",
+      "licenceTitle": "Driving licence",
+      "optionalHint": "These can be added later, but a contract cannot start until an ID and a driving licence are on file.",
+      "idType": "ID type",
+      "addOther": "Also add: {document}",
+      "names": {
+        "emirates_id": "Emirates ID",
+        "passport": "Passport",
+        "driving_licence": "Driving licence"
+      },
+      "numbers": {
+        "emirates_id": "Emirates ID number",
+        "passport": "Passport number",
+        "driving_licence": "Licence number"
+      },
+      "issuingCountry": "Issued by (country)",
+      "chooseCountry": "Choose a country…",
+      "issueDate": "Issue date",
+      "expiryDate": "Expiry date",
+      "front": "Front",
+      "back": "Back",
+      "photoPage": "Photo page",
+      "fileHint": "PDF or photo, up to {limitMb} MB.",
+      "backHint": "Not needed if one PDF has both sides.",
+      "notReady": "A contract cannot start for this customer yet.",
+      "contractBlocked": "This contract cannot start yet.",
+      "openCustomer": "Open the customer to add documents",
+      "gaps": {
+        "idMissing": "No Emirates ID or passport on file.",
+        "idIncomplete": "The Emirates ID or passport is missing its number, a date or a side.",
+        "idExpired": "The Emirates ID or passport has expired.",
+        "licenceMissing": "No driving licence on file.",
+        "licenceIncomplete": "The driving licence is missing its number, country, a date or a side.",
+        "licenceExpired": "The driving licence has expired."
+      },
+      "errors": {
+        "number": "enter the number.",
+        "emiratesId": "enter all 15 digits, starting with 784.",
+        "country": "choose the country that issued it.",
+        "issueDate": "enter the issue date.",
+        "issuedInFuture": "the issue date cannot be in the future.",
+        "expiryDate": "enter the expiry date.",
+        "expiresBeforeIssue": "the expiry date must be after the issue date.",
+        "front": "upload the front.",
+        "back": "upload the back.",
+        "photoPage": "upload the photo page."
+      }
     }
   },
   "suppliers": {

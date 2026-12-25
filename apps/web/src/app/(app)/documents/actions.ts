@@ -4,17 +4,18 @@ import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
-import { expiryStatus } from "@drivenx/core";
-import { prisma, type DocumentOwnerType, type DocumentStatus } from "@drivenx/db";
-import { buildObjectKey, validateUpload } from "@drivenx/storage";
+import { isCountryCode, tidyEmiratesId } from "@drivenx/core";
+import { prisma, type DocumentOwnerType } from "@drivenx/db";
 
 import { asActor, requirePermission } from "@/lib/auth";
+import { discardFiles, readUpload, recordDocument, storeFiles, type StoredFile } from "@/lib/document-files";
 import { requestLogger, toUserMessage } from "@/lib/log";
-import { maxUploadBytes, storage } from "@/lib/storage";
 
 export interface DocumentFormState {
   error?: string;
   success?: string;
+  /** Changes on each successful upload, so the form starts afresh. */
+  version?: number;
 }
 
 /** Where a document of this owner type is shown, so the right page is revalidated. */
@@ -63,14 +64,6 @@ async function ownerExists(ownerType: DocumentOwnerType, ownerId: string): Promi
   return (await prisma.damagePoint.count({ where: { id: ownerId } })) > 0;
 }
 
-function toDocumentStatus(expiryDate: Date | null, offsets: number[], now: Date): DocumentStatus {
-  const status = expiryStatus(expiryDate, offsets, now);
-  if (status === "expired") return "EXPIRED";
-  if (status === "expiring") return "EXPIRING";
-  // A document with no expiry is simply valid; it is never chased.
-  return "VALID";
-}
-
 export async function uploadDocument(
   ownerType: DocumentOwnerType,
   ownerId: string,
@@ -79,11 +72,7 @@ export async function uploadDocument(
 ): Promise<DocumentFormState> {
   const principal = await requirePermission("document.upload");
 
-  const [t, tc, tu] = await Promise.all([
-    getTranslations("documents"),
-    getTranslations("common"),
-    getTranslations("upload"),
-  ]);
+  const [t, tc] = await Promise.all([getTranslations("documents"), getTranslations("common")]);
 
   const fields = z
     .object({
@@ -131,99 +120,43 @@ export async function uploadDocument(
     return { error: t("errors.expiryRequired") };
   }
 
-  const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) {
-    return { error: t("errors.file") };
-  }
+  const front = await readUpload(formData.get("file"));
+  if (front.error !== undefined) return { error: front.error };
+  if (!front.file) return { error: t("errors.file") };
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const validation = validateUpload(
-    { fileName: file.name, declaredMimeType: file.type, bytes },
-    { maxBytes: maxUploadBytes() },
-  );
+  const back = await readUpload(formData.get("backFile"));
+  if (back.error !== undefined) return { error: back.error };
 
-  if (!validation.valid) {
-    // Codes rather than the English sentences, so a rejection reads in the chosen
-    // language — the moment someone most needs to understand what went wrong.
-    return { error: validation.issues.map((issue) => tu(issue.code, issue.params)).join(" ") };
-  }
+  const country = String(formData.get("issuingCountry") ?? "");
+  const number = fields.data.documentNumber;
 
-  const key = buildObjectKey(ownerType, ownerId, validation.mimeType);
-
+  let stored: StoredFile[] = [];
   try {
-    await storage().put({
-      key,
-      bytes,
-      mimeType: validation.mimeType,
-      fileName: validation.fileName,
-    });
+    stored = await storeFiles(ownerType, ownerId, back.file ? [front.file, back.file] : [front.file]);
+    await asActor(principal, () =>
+      recordDocument(prisma, {
+        ownerType,
+        ownerId,
+        category,
+        documentNumber: category.key === "emirates_id" && number ? (tidyEmiratesId(number) ?? number) : number,
+        issueDate: fields.data.issueDate,
+        expiryDate: fields.data.expiryDate,
+        issuingCountry: isCountryCode(country) ? country : null,
+        notes: fields.data.notes,
+        uploadedById: principal.id,
+        front: stored[0]!,
+        back: stored[1] ?? null,
+      }),
+    );
   } catch (error) {
-    // Storage unreachable or misconfigured. Staff get a message they can act on and a
+    // Storage unreachable, or the row refused. Staff get a message they can act on and a
     // form that still holds what they typed, rather than an error boundary.
-    return { error: await toUserMessage("uploadDocument", error) };
-  }
-
-  try {
-    await asActor(principal, async () => {
-      const created = await prisma.document.create({
-        data: {
-          ownerType,
-          ownerId,
-          categoryId: category.id,
-          documentNumber: fields.data.documentNumber,
-          issueDate: fields.data.issueDate,
-          expiryDate: fields.data.expiryDate,
-          fileKey: key,
-          fileName: validation.fileName,
-          mimeType: validation.mimeType,
-          sizeBytes: validation.sizeBytes,
-          reminderOffsets: category.defaultReminderOffsets,
-          status: toDocumentStatus(
-            fields.data.expiryDate,
-            category.defaultReminderOffsets,
-            new Date(),
-          ),
-          notes: fields.data.notes,
-          uploadedById: principal.id,
-        },
-      });
-
-      /**
-       * A renewed document supersedes the one it replaces.
-       *
-       * Staff renew an Emirates ID and upload the new scan; without this the old one
-       * stays VALID, keeps its expiry date, and the nightly scan goes on chasing a
-       * document that has already been replaced — which is how people learn to ignore
-       * the alerts. The scan skips REPLACED, so marking it here is what closes that.
-       *
-       * Only for types that track expiry. A category like "Other customer document"
-       * legitimately holds many unrelated files, and superseding those would hide them.
-       */
-      if (category.requiresExpiry) {
-        await prisma.document.updateMany({
-          where: {
-            ownerType,
-            ownerId,
-            categoryId: category.id,
-            id: { not: created.id },
-            deletedAt: null,
-            status: { not: "REPLACED" },
-          },
-          data: { status: "REPLACED", replacedById: created.id, replacedAt: new Date() },
-        });
-      }
-    });
-  } catch (error) {
-    // The bytes are already in storage. Without this the object is orphaned: paid for,
-    // backed up, containing someone's passport, and referenced by nothing.
-    await storage()
-      .delete(key)
-      .catch(() => undefined);
+    await discardFiles(stored);
     return { error: await toUserMessage("uploadDocument", error) };
   }
 
   revalidatePath(`/${OWNER_PATH[ownerType]}/${ownerId}`);
-  return { success: t("uploaded", { name: validation.fileName }) };
+  return { success: t("uploaded", { name: front.file.fileName }), version: Date.now() };
 }
 
 /**

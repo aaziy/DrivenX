@@ -26,6 +26,7 @@ import { createVehicle } from "./fleet";
 import { prisma } from "./index";
 import { monthResult } from "./kpis";
 import { profitReport } from "./reports";
+import { withIdentity } from "./testing";
 
 const aed = (value: string) => Money.parse(value);
 
@@ -63,11 +64,13 @@ const crash = (overrides: Partial<NewAccident> = {}): NewAccident => ({
 
 beforeEach(async () => {
   serial += 1;
-  customerId = (
-    await prisma.customer.create({
-      data: { code: `CUS-A${Date.now()}${serial}`, fullName: "Mariam Saeed", mobile: "+971501234570" },
-    })
-  ).id;
+  customerId = await withIdentity(
+    (
+      await prisma.customer.create({
+        data: { code: `CUS-A${Date.now()}${serial}`, fullName: "Mariam Saeed", mobile: "+971501234570" },
+      })
+    ).id,
+  );
   vehicleId = (await car()).id;
   const draft = await createContract(
     {

@@ -637,10 +637,11 @@ select {
 }
 
 /* The button inside a file input is a separate control with its own native look, so it
- * needs styling of its own even though the field around it is styled. */
-input[type="file"] {
-  padding-block: 0;
-  line-height: calc(var(--control-height) - 2px);
+ * needs styling of its own even though the field around it is styled. The :not()s repeat
+ * the rule above only to outrank it: its 8px padding cut the bottom off the button. */
+input[type="file"]:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]) {
+  padding-block: 4px;
+  line-height: normal;
 }
 
 input[type="file"]::file-selector-button {

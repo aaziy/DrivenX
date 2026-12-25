@@ -234,7 +234,15 @@ model Customer {
   code   String      @unique
   status PartyStatus @default(ACTIVE)
 
+  /// Always "first last", written from the two parts below. Lists, search, contracts and
+  /// notifications read this one; the parts exist because the client records them apart.
   fullName    String    @map("full_name")
+  firstName   String?   @map("first_name")
+  lastName    String?   @map("last_name")
+  /// Arabic, as typed or as spelled out from the English when the customer gives none.
+  firstNameAr String?   @map("first_name_ar")
+  lastNameAr  String?   @map("last_name_ar")
+  fullNameAr  String?   @map("full_name_ar")
   mobile      String
   email       String?
   dateOfBirth DateTime? @map("date_of_birth")
@@ -378,6 +386,8 @@ model Document {
   documentNumber String?   @map("document_number")
   issueDate      DateTime? @map("issue_date")
   expiryDate     DateTime? @map("expiry_date")
+  /// ISO 3166-1 alpha-2. Asked for on a driving licence, which may be a foreign one.
+  issuingCountry String?   @map("issuing_country")
 
   /// Key in object storage. The original filename is kept separately: it is the
   /// user's text and must never become part of a storage path.
@@ -385,6 +395,13 @@ model Document {
   fileName  String @map("file_name")
   mimeType  String @map("mime_type")
   sizeBytes Int    @map("size_bytes")
+
+  /// The back of a card. One document with two files, not two documents: a card has one
+  /// number and one expiry, and must raise one reminder and be replaced as a whole.
+  backFileKey   String? @map("back_file_key")
+  backFileName  String? @map("back_file_name")
+  backMimeType  String? @map("back_mime_type")
+  backSizeBytes Int?    @map("back_size_bytes")
 
   status          DocumentStatus @default(VALID)
   reminderOffsets Int[]          @map("reminder_offsets")

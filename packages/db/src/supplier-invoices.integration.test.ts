@@ -19,6 +19,7 @@ import {
   refreshSupplierOverdue,
   type SupplierInvoiceRuleError,
 } from "./supplier-invoices";
+import { withIdentity } from "./testing";
 
 const aed = (value: string) => Money.parse(value);
 
@@ -69,9 +70,11 @@ async function supplierCost(contractId: string) {
 }
 
 beforeEach(async () => {
-  customerId = (
-    await prisma.customer.create({ data: { code: `CUS-S${Date.now()}`, fullName: "Fatima", mobile: "+971501234568" } })
-  ).id;
+  customerId = await withIdentity(
+    (
+      await prisma.customer.create({ data: { code: `CUS-S${Date.now()}`, fullName: "Fatima", mobile: "+971501234568" } })
+    ).id,
+  );
   supplierId = (await prisma.supplier.create({ data: { code: `SUP-S${Date.now()}`, companyName: "Emirates Leasing" } }))
     .id;
 });

@@ -29,12 +29,16 @@ for (const candidate of ["../../.env", ".env"]) {
  * megabytes, so this is most real uploads, not an edge case.
  *
  * Derived from the same S3_MAX_UPLOAD_BYTES the form and the validator read, plus room
- * for the rest of the form's fields. Three readings of one limit is how they drift.
+ * for the rest of the form's fields. Times six, because the Add customer form can carry an
+ * Emirates ID, a passport and a licence at once, cards on both sides; each file is still
+ * held to the single limit when it is checked. Three readings of one limit is how they drift.
  */
 const FORM_OVERHEAD_BYTES = 2 * 1024 * 1024;
 const configuredUpload = Number(process.env["S3_MAX_UPLOAD_BYTES"]);
+const FILES_PER_FORM = 6;
 const uploadLimitBytes =
-  (Number.isFinite(configuredUpload) && configuredUpload > 0 ? configuredUpload : 10 * 1024 * 1024) +
+  FILES_PER_FORM *
+    (Number.isFinite(configuredUpload) && configuredUpload > 0 ? configuredUpload : 10 * 1024 * 1024) +
   FORM_OVERHEAD_BYTES;
 
 const config: NextConfig = {

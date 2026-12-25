@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { PERSONAS, signInExpectingSuccess } from "./helpers";
+import { fillCustomerName, fillIdentity, PERSONAS, signInExpectingSuccess } from "./helpers";
 
 /**
  * Contracts (milestone 1D) — the plan's full money path, end to end: draft a contract,
@@ -14,15 +14,16 @@ import { PERSONAS, signInExpectingSuccess } from "./helpers";
 
 let serial = 0;
 
-async function aCustomerAndACar(page: Page) {
+async function aCustomerAndACar(page: Page, { identity = true } = {}) {
   serial += 1;
   const stamp = `${Date.now()}${serial}`.slice(-9);
   const name = `E2E Lessee ${stamp}`;
   const plate = stamp.slice(-5);
 
   await page.goto("/customers");
-  await page.getByLabel("Full name").fill(name);
+  await fillCustomerName(page, name);
   await page.getByLabel("Mobile").fill("050 765 4321");
+  if (identity) await fillIdentity(page);
   await page.getByRole("button", { name: "Add customer" }).click();
   await expect(page.locator(".alert-success")).toBeVisible();
 
@@ -136,8 +137,9 @@ test.describe("contracts", () => {
     await expect(page.locator(".alert-success")).toBeVisible();
 
     await page.goto("/customers");
-    await page.getByLabel("Full name").fill(name);
+    await fillCustomerName(page, name);
     await page.getByLabel("Mobile").fill("050 765 4321");
+    await fillIdentity(page);
     await page.getByRole("button", { name: "Add customer" }).click();
     await expect(page.locator(".alert-success")).toBeVisible();
 
@@ -300,5 +302,22 @@ test.describe("contracts", () => {
     await signInExpectingSuccess(page, PERSONAS.sales);
     await page.goto("/contracts");
     await expect(page.getByRole("link", { name: "New contract" })).toBeVisible();
+  });
+
+  test("will not start for a customer with no ID or licence, and says what is missing", async ({ page }) => {
+    await signInExpectingSuccess(page, PERSONAS.management);
+    const { name, plate } = await aCustomerAndACar(page, { identity: false });
+
+    await page.goto("/contracts/new");
+    await choose(page, "Customer", name);
+    await choose(page, "Vehicle", plate);
+    await page.getByRole("textbox", { name: "Monthly rental (AED, excluding VAT)" }).fill("3,400");
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await page.waitForURL(/\/contracts\/(?!new)[^/]+$/);
+
+    await expect(page.getByText("No driving licence on file.")).toBeVisible();
+    await page.getByRole("button", { name: "Activate contract" }).click();
+    await expect(page.locator("form .alert-error")).toContainText("No Emirates ID or passport on file.");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Draft");
   });
 });

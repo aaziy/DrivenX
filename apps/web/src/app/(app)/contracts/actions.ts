@@ -70,7 +70,11 @@ function money(input: string): Fils | null | "invalid" {
 /** Every refusal the contract service can give, as a sentence in the reader's language. */
 async function explain(error: unknown, operation: string): Promise<string> {
   const t = await getTranslations("contracts.errors");
-  if (error instanceof ContractRuleError) return t(error.code);
+  if (error instanceof ContractRuleError) {
+    if (error.code !== "customerDocuments") return t(error.code);
+    const tg = await getTranslations("customers.identity.gaps");
+    return t("customerDocuments", { list: error.gaps.map((gap) => tg(gap)).join(" ") });
+  }
   if (error instanceof IllegalVehicleTransitionError) {
     const ts = await getTranslations("vehicles.status");
     return error.blockedByOwnership ? t("leasedCarNotLeaseToOwn") : t("vehicleNotAvailable", { status: ts(error.from) });

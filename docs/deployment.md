@@ -51,7 +51,7 @@ with a comment.
 | `AUTH_MAX_FAILED_ATTEMPTS`, `AUTH_LOCKOUT_MINUTES` | no | Lockout policy; sensible defaults |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | yes | Any S3-compatible service |
 | `S3_FORCE_PATH_STYLE` | no | `true` for RustFS and MinIO; false for AWS |
-| `S3_MAX_UPLOAD_BYTES` | no | Defaults to 10 MB. The form's "up to N MB" hint reads the same value, so the two cannot disagree |
+| `S3_MAX_UPLOAD_BYTES` | no | Defaults to 10 MB. Per file: a form may carry six, and the limits in `next.config.ts` and `deploy/Caddyfile` allow for that. The form's "up to N MB" hint reads the same value, so the two cannot disagree |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Unset, email is written to the log instead of sent — loudly, so an unconfigured install is not mistaken for a working one |
 | `APP_URL` | yes once email is on | Where links in an email point |
 | `TZ` | yes | `Asia/Dubai`. Calendar dates are stored at UTC midnight and formatted in UTC, but the worker's idea of "today" comes from here |

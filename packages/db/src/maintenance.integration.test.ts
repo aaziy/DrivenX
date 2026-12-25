@@ -16,6 +16,7 @@ import { prisma } from "./index";
 import { monthResult } from "./kpis";
 import { MaintenanceRuleError, recordMaintenance, serviceStatus, vehiclesDueForService } from "./maintenance";
 import { profitReport } from "./reports";
+import { withIdentity } from "./testing";
 
 const aed = (value: string) => Money.parse(value);
 
@@ -55,9 +56,11 @@ const work = (overrides: Partial<Parameters<typeof recordMaintenance>[0]> = {}) 
 });
 
 beforeEach(async () => {
-  customerId = (
-    await prisma.customer.create({ data: { code: `CUS-M${Date.now()}`, fullName: "Adel", mobile: "+971501234577" } })
-  ).id;
+  customerId = await withIdentity(
+    (
+      await prisma.customer.create({ data: { code: `CUS-M${Date.now()}`, fullName: "Adel", mobile: "+971501234577" } })
+    ).id,
+  );
   vehicleId = (await car()).id;
 });
 

@@ -9,7 +9,8 @@
     "./money": "./src/money/index.ts",
     "./pricing": "./src/pricing/index.ts",
     "./redaction": "./src/redaction.ts",
-    "./contracts": "./src/contracts/index.ts"
+    "./contracts": "./src/contracts/index.ts",
+    "./names": "./src/parties/names.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

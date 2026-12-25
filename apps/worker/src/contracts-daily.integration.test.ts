@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { Money } from "@drivenx/core";
 import { activateContract, createContract, createVehicle, prisma } from "@drivenx/db";
+import { withIdentity } from "@drivenx/db/testing";
 
 import { runContractsDaily } from "./contracts-daily";
 
@@ -15,6 +16,7 @@ describe("runContractsDaily", () => {
     const customer = await prisma.customer.create({
       data: { code: "CUS-NIGHT-1", fullName: "Night", mobile: "+971501234567" },
     });
+    await withIdentity(customer.id);
     const vehicle = await createVehicle(
       {
         make: "Kia",

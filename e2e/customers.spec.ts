@@ -1,9 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  expectFormControlsConsistent,
-  PERSONAS,
-  signInExpectingSuccess,
+  expectFormControlsConsistent, fillCustomerName, PERSONAS, signInExpectingSuccess,
 } from "./helpers";
 
 /**
@@ -24,7 +22,7 @@ test.describe("customers", () => {
 
     const name = uniqueName();
 
-    await page.getByLabel("Full name").fill(name);
+    await fillCustomerName(page, name);
     // Not `exact`: the required marker lives inside the label, so its text is "Mobile *".
     // Typed the way it is typed on the phone: spaces, local leading zero.
     await page.getByLabel("Mobile").fill("050 123 4567");
@@ -68,7 +66,7 @@ test.describe("customers", () => {
     await signInExpectingSuccess(page, PERSONAS.management);
     await page.goto("/customers");
 
-    await page.getByLabel("Full name").fill(uniqueName());
+    await fillCustomerName(page, uniqueName());
     // 51 is not an operator prefix in use.
     await page.getByLabel("Mobile").fill("0511234567");
     await page.getByRole("button", { name: "Add customer" }).click();
@@ -85,7 +83,7 @@ test.describe("customers", () => {
     // a spec that depends on another spec's leftovers fails for reasons that are not
     // about the thing it is testing.
     const name = uniqueName();
-    await page.getByLabel("Full name").fill(name);
+    await fillCustomerName(page, name);
     await page.getByLabel("Mobile").fill("055 987 6543");
     await page.getByRole("button", { name: "Add customer" }).click();
     await expect(page.locator(".alert-success")).toBeVisible();
@@ -95,5 +93,78 @@ test.describe("customers", () => {
 
     await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove customer" })).toHaveCount(0);
+  });
+
+  /** The smallest thing the upload check accepts as a photo. */
+  const PHOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2048, 0x20)]);
+  const photo = (name: string) => ({ name, mimeType: "image/jpeg", buffer: PHOTO });
+
+  test("spells the name in Arabic, and lets staff correct it", async ({ page }) => {
+    await signInExpectingSuccess(page, PERSONAS.management);
+    await page.goto("/customers");
+
+    const surname = `Almansoori${Date.now()}`;
+    await fillCustomerName(page, `Ahmed ${surname}`);
+    await expect(page.getByLabel("Arabic first name")).toHaveValue("أحمد");
+    await expect(page.getByLabel("Arabic last name")).toHaveValue("المنصوري");
+    await page.getByLabel("Arabic last name").fill("المنصورى");
+    await page.getByLabel("Mobile").fill("050 123 4567");
+    await page.getByRole("button", { name: "Add customer" }).click();
+    await expect(page.locator(".alert-success")).toBeVisible();
+
+    await expect(page.locator(`tr:has-text("${surname}")`)).toContainText("أحمد المنصورى");
+    // The form starts afresh for the next customer.
+    await expect(page.locator("#firstName")).toHaveValue("");
+  });
+
+  test("keeps a passport and a licence, both sides, and gives each file back", async ({ page }) => {
+    await signInExpectingSuccess(page, PERSONAS.sales);
+    await page.goto("/customers");
+    const name = uniqueName();
+    await fillCustomerName(page, name);
+    await page.getByLabel("Mobile").fill("050 123 4567");
+
+    // Started and then switched away from: it must not be submitted with the passport.
+    await page.getByLabel("Emirates ID number").fill("784");
+    await page.getByLabel("ID type").selectOption("passport");
+    const passport = page.getByRole("group", { name: "Passport" });
+    await passport.getByLabel("Passport number").fill("n1234567");
+    await passport.getByLabel("Issue date").fill("2024-01-01");
+    await passport.getByLabel("Expiry date").fill("2034-01-01");
+    await passport.getByLabel("Photo page").setInputFiles(photo("passport.jpg"));
+
+    const licence = page.getByRole("group", { name: "Driving licence" });
+    await licence.getByLabel("Licence number").fill("DL-778899");
+    await licence.getByLabel("Issued by (country)").selectOption({ label: "India" });
+    await licence.getByLabel("Issue date").fill("2024-01-01");
+    await licence.getByLabel("Expiry date").fill("2034-01-01");
+    await licence.getByLabel("Front").setInputFiles(photo("front.jpg"));
+    await expectFormControlsConsistent(page, ".card form");
+
+    // The back is missing. Refused, with everything typed and chosen still there.
+    await page.getByRole("button", { name: "Add customer" }).click();
+    await expect(page.locator(".alert-error")).toContainText("Driving licence: upload the back.");
+    await expect(page.locator("#lastName")).toHaveValue(name.split(" ").slice(1).join(" "));
+    await licence.getByLabel("Back").setInputFiles(photo("back.jpg"));
+    await page.getByRole("button", { name: "Add customer" }).click();
+    await expect(page.locator(".alert-success")).toBeVisible();
+
+    await page.locator(`tr:has-text("${name}") a`).first().click();
+    await page.waitForURL(/\/customers\/.+/);
+    await expect(page.locator('tr:has-text("N1234567")')).toContainText("Passport");
+    const row = page.locator('tr:has-text("DL-778899")');
+    await expect(row).toContainText("India");
+    await expect(page.getByTestId("identity-gaps")).toHaveCount(0);
+
+    for (const [link, file] of [
+      ["Download", "front"],
+      ["Download back", "back"],
+    ] as const) {
+      const href = await row.getByRole("link", { name: link, exact: true }).getAttribute("href");
+      const response = await page.request.get(href!);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["content-disposition"]).toContain(file);
+      expect((await response.body()).equals(PHOTO)).toBe(true);
+    }
   });
 });

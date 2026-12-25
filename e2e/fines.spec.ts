@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { PERSONAS, signInExpectingSuccess } from "./helpers";
+import { fillCustomerName, fillIdentity, PERSONAS, signInExpectingSuccess } from "./helpers";
 
 /**
  * Traffic fines (P2-07, P2-08, SOW §13), through the screens.
@@ -31,8 +31,9 @@ async function carOnContract(page: Page) {
   const plate = stamp.slice(-5);
 
   await page.goto("/customers");
-  await page.getByLabel("Full name").fill(name);
+  await fillCustomerName(page, name);
   await page.getByLabel("Mobile").fill("050 765 4321");
+  await fillIdentity(page);
   await page.getByRole("button", { name: "Add customer" }).click();
   await expect(page.locator(".alert-success")).toBeVisible();
 

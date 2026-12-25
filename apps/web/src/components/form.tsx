@@ -17,12 +17,16 @@ export function SubmitButton({
   children,
   pendingLabel,
   variant = "primary",
+  busy = false,
 }: {
   children: ReactNode;
   pendingLabel?: string;
   variant?: "primary" | "secondary";
+  /** For a form submitted by hand, whose pending state `useFormStatus` cannot see. */
+  busy?: boolean;
 }) {
-  const { pending } = useFormStatus();
+  const status = useFormStatus();
+  const pending = status.pending || busy;
   const t = useTranslations("common");
 
   return (
