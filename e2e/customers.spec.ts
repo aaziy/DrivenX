@@ -95,8 +95,8 @@ test.describe("customers", () => {
     await expect(page.getByRole("button", { name: "Remove customer" })).toHaveCount(0);
   });
 
-  /** The smallest thing the upload check accepts as a photo. */
-  const PHOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2048, 0x20)]);
+  /** As big as a phone photo: three together pass 10 MB, where Next.js once cut the form off. */
+  const PHOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(4 * 1024 * 1024, 0x20)]);
   const photo = (name: string) => ({ name, mimeType: "image/jpeg", buffer: PHOTO });
 
   test("spells the name in Arabic, and lets staff correct it", async ({ page }) => {

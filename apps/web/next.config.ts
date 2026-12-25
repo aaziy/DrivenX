@@ -63,6 +63,9 @@ const config: NextConfig = {
 
   experimental: {
     serverActions: { bodySizeLimit: uploadLimitBytes },
+    // A second limit, on the copy of the body middleware is given. It defaults to 10 MB and
+    // cuts the rest off rather than refusing it, so a form with several scans arrived broken.
+    middlewareClientMaxBodySize: uploadLimitBytes,
 
     // Enables forbidden()/unauthorized() and the forbidden.tsx boundary, so a
     // permission failure renders 403 rather than being conflated with "not signed in".
