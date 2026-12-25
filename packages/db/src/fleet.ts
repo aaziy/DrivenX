@@ -21,6 +21,7 @@ import {
 import type { Emirate, OwnershipType } from "../generated/client";
 import { prisma } from "./index";
 import { nextVehicleCode } from "./parties/codes";
+import type { Tx } from "./tx";
 
 export class VehicleNotFoundError extends Error {
   constructor(readonly vehicleId: string) {
@@ -60,6 +61,8 @@ export class MileageRejectedError extends Error {
 }
 
 export interface NewVehicle {
+  /** Chosen beforehand when files are stored under it first. */
+  id?: string;
   make: string;
   model: string;
   year: number;
@@ -75,6 +78,7 @@ export interface NewVehicle {
   sourceDate?: Date | null;
   purchasePriceFils?: bigint | null;
   supplierMonthlyCostFils?: bigint | null;
+  salikActive?: boolean | null;
   notes?: string | null;
 }
 
@@ -84,11 +88,14 @@ export interface NewVehicle {
  *
  * The code is allocated before the transaction: a sequence does not roll back, so a failed
  * create burns a number either way, and holding it outside keeps the transaction short.
+ *
+ * Runs in the caller's transaction when given one, so a car, its policy and its mulkiya can
+ * be saved together or not at all.
  */
-export async function createVehicle(input: NewVehicle, actorId: string | null) {
+export async function createVehicle(input: NewVehicle, actorId: string | null, within?: Tx) {
   const code = await nextVehicleCode();
 
-  return prisma.$transaction(async (tx) => {
+  const write = async (tx: Tx) => {
     const vehicle = await tx.vehicle.create({
       data: { ...input, code, createdById: actorId },
     });
@@ -115,7 +122,8 @@ export async function createVehicle(input: NewVehicle, actorId: string | null) {
     }
 
     return vehicle;
-  });
+  };
+  return within ? write(within) : prisma.$transaction(write);
 }
 
 export async function changeVehicleStatus(

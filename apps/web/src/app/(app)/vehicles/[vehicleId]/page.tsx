@@ -124,6 +124,9 @@ export default async function VehicleDetailPage({
               {tOwnership(vehicle.ownershipType)}
               {vehicle.supplier ? ` · ${vehicle.supplier.companyName}` : ""}
               {cost !== null ? ` · ${Money.format(cost)}` : ""}
+              {vehicle.salikActive !== null
+                ? ` · ${t("form.salik")}: ${t(vehicle.salikActive ? "form.salikActive" : "form.salikInactive")}`
+                : ""}
             </span>
           </div>
           <div className="card-body">
@@ -245,6 +248,7 @@ export default async function VehicleDetailPage({
                   plateCode: vehicle.plateCode,
                   plateNumber: vehicle.plateNumber,
                   vin: vehicle.vin,
+                  salik: vehicle.salikActive === null ? "" : vehicle.salikActive ? "active" : "inactive",
                   ownershipType: vehicle.ownershipType,
                   supplierId: vehicle.supplierId ?? "",
                   sourceDate: dateInput(vehicle.sourceDate),

@@ -21,6 +21,7 @@ import type { InsuranceCoverage } from "../generated/client";
 import { fromDbDate, toDbDate } from "./dates";
 import { prisma } from "./index";
 import { postToLedger } from "./ledger";
+import type { Tx } from "./tx";
 
 export type InsuranceRuleCode =
   | "vehicleNotFound"
@@ -58,13 +59,14 @@ export interface NewPolicy {
  * Idempotent through the ledger's uniqueness on (source, category): recording the same
  * policy twice cannot double the cost, and a policy whose posting failed can be retried.
  */
-export async function createPolicy(input: NewPolicy, actorId: string | null) {
+export async function createPolicy(input: NewPolicy, actorId: string | null, within?: Tx) {
+  const db: Tx = within ?? prisma;
   const provider = input.provider.trim();
   const policyNumber = input.policyNumber.trim();
   if (!provider || !policyNumber || input.premiumNetFils <= 0n) throw new InsuranceRuleError("invalidPolicy");
   if (compareIsoDates(input.startDate, input.expiryDate) >= 0) throw new InsuranceRuleError("datesOutOfOrder");
 
-  const vehicle = await prisma.vehicle.findFirst({
+  const vehicle = await db.vehicle.findFirst({
     where: { id: input.vehicleId, deletedAt: null },
     select: { id: true, supplierId: true },
   });
@@ -73,40 +75,42 @@ export async function createPolicy(input: NewPolicy, actorId: string | null) {
   const vatBasisPoints = input.vatBasisPoints ?? 500;
   const premiumVatFils = vatOn(input.premiumNetFils, vatBasisPoints);
 
-  try {
-    return await prisma.$transaction(async (tx) => {
-      const policy = await tx.insurancePolicy.create({
-        data: {
-          vehicleId: vehicle.id,
-          provider,
-          policyNumber,
-          coverage: input.coverage,
-          startDate: toDbDate(input.startDate),
-          expiryDate: toDbDate(input.expiryDate),
-          premiumNetFils: input.premiumNetFils,
-          vatBasisPoints,
-          premiumVatFils,
-          premiumFils: input.premiumNetFils + premiumVatFils,
-          notes: input.notes?.trim() || null,
-          createdById: actorId,
-        },
-      });
-
-      await postToLedger(tx, {
-        occurredOn: input.startDate,
-        direction: "COST",
-        category: "cost.insurance",
-        // Net: the VAT on the premium is reclaimed, so it is not a cost.
-        amountFils: policy.premiumNetFils,
+  const write = async (tx: Tx) => {
+    const policy = await tx.insurancePolicy.create({
+      data: {
         vehicleId: vehicle.id,
-        supplierId: vehicle.supplierId,
-        sourceType: "InsurancePolicy",
-        sourceId: policy.id,
-        memo: `${provider} ${policyNumber}`,
-      });
-
-      return policy;
+        provider,
+        policyNumber,
+        coverage: input.coverage,
+        startDate: toDbDate(input.startDate),
+        expiryDate: toDbDate(input.expiryDate),
+        premiumNetFils: input.premiumNetFils,
+        vatBasisPoints,
+        premiumVatFils,
+        premiumFils: input.premiumNetFils + premiumVatFils,
+        notes: input.notes?.trim() || null,
+        createdById: actorId,
+      },
     });
+
+    await postToLedger(tx, {
+      occurredOn: input.startDate,
+      direction: "COST",
+      category: "cost.insurance",
+      // Net: the VAT on the premium is reclaimed, so it is not a cost.
+      amountFils: policy.premiumNetFils,
+      vehicleId: vehicle.id,
+      supplierId: vehicle.supplierId,
+      sourceType: "InsurancePolicy",
+      sourceId: policy.id,
+      memo: `${provider} ${policyNumber}`,
+    });
+
+    return policy;
+  };
+
+  try {
+    return await (within ? write(within) : prisma.$transaction(write));
   } catch (error) {
     if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002") {
       throw new InsuranceRuleError("duplicatePolicyNumber");

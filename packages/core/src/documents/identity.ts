@@ -12,9 +12,9 @@ export const LICENCE_KEY = "driving_licence";
 
 export type IdentityKey = (typeof IDENTITY_KEYS)[number];
 
-/** Cards have a back. A passport is read from its photo page alone. */
+/** Cards have a back — the mulkiya too. A passport is read from its photo page alone. */
 export function hasTwoSides(categoryKey: string): boolean {
-  return categoryKey === "emirates_id" || categoryKey === LICENCE_KEY;
+  return ["emirates_id", LICENCE_KEY, "mulkiya"].includes(categoryKey);
 }
 
 export interface IdentityDocument {

@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { prisma } from "@drivenx/db";
 
 import { requirePermission } from "@/lib/auth";
+import { maxUploadBytes } from "@/lib/storage";
 
 import { createVehicleAction } from "../actions";
 import { VehicleForm } from "../vehicle-form";
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewVehiclePage() {
-  await requirePermission("vehicle.create");
+  const { permissions } = await requirePermission("vehicle.create");
 
   const [t, suppliers] = await Promise.all([
     getTranslations("vehicles"),
@@ -44,6 +45,11 @@ export default async function NewVehiclePage() {
             <VehicleForm
               action={createVehicleAction}
               mode="create"
+              papers={{
+                mulkiya: permissions.has("document.upload"),
+                insurance: permissions.has("insurance.manage"),
+                limitMb: Math.floor(maxUploadBytes() / (1024 * 1024)),
+              }}
               suppliers={suppliers.map((s) => ({ id: s.id, label: `${s.companyName} (${s.code})` }))}
             />
           </div>

@@ -366,6 +366,7 @@ async function main(): Promise<void> {
           plateNumber: car.plateNumber,
           vin: car.vin,
           currentMileageKm: car.km,
+          salikActive: car.key !== "sunny",
           ownershipType: leasedIn ? "B2B_SUPPLIER" : "COMPANY_OWNED",
           supplierId: leasedIn ? lessor.id : null,
           sourceDate: leasedIn ? toDbDate(on(-6)) : null,

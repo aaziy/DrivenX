@@ -263,4 +263,43 @@ test.describe("maintenance", () => {
     await card.getByRole("button", { name: "Record work" }).click();
     await expect(card.getByText("The odometer is below this car's last reading.")).toBeVisible();
   });
+
+  test("records registration, Salik and insurance with the car", async ({ page }) => {
+    await signInExpectingSuccess(page, PERSONAS.management);
+    await page.goto("/vehicles/new");
+    const identity = await fillVehicle(page);
+    const photo = (name: string) => ({
+      name,
+      mimeType: "image/jpeg",
+      buffer: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(4 * 1024 * 1024, 0x20)]),
+    });
+
+    await page.getByLabel("Salik tag").selectOption({ label: "Active" });
+    await page.getByLabel("Registration issue date").fill("2026-01-10");
+    await page.getByLabel("Registration expiry date").fill("2035-01-09");
+    await page.getByLabel("Insurance company").fill("Oasis Insurance");
+    await page.getByLabel("Insurance issue date").fill("2026-01-10");
+    await page.getByLabel("Insurance expiry date").fill("2035-01-09");
+    await page.getByLabel("Policy number").fill(`OIC-${identity.vin}`);
+    await page.getByRole("textbox", { name: "Premium (AED, excluding VAT)" }).fill("2,000");
+
+    // The dates have no scan yet. Refused, with everything still there.
+    await page.getByRole("button", { name: "Add vehicle" }).click();
+    await expect(page.locator(".alert-error")).toContainText("Upload the mulkiya");
+    await expect(page.getByLabel("Plate number")).toHaveValue(identity.plateNumber);
+    await page.getByLabel("Mulkiya photo or PDF").setInputFiles(photo("mulkiya.jpg"));
+    await page.getByLabel("Mulkiya back").setInputFiles(photo("mulkiya-back.jpg"));
+    await page.getByRole("button", { name: "Add vehicle" }).click();
+    await page.waitForURL(/\/vehicles\/(?!new)[^/]+$/);
+
+    await expect(page.getByText("Salik tag: Active")).toBeVisible();
+    await expect(page.locator('tr:has-text("Oasis Insurance")')).toContainText("In force");
+    const mulkiya = page.locator('tr:has-text("mulkiya.jpg")');
+    await expect(mulkiya).toContainText("Valid");
+    await expect(mulkiya.getByRole("link", { name: "Download back" })).toBeVisible();
+
+    await page.getByLabel("Salik tag").selectOption({ label: "Not active" });
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Salik tag: Not active")).toBeVisible();
+  });
 });

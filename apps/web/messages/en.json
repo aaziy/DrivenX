@@ -472,7 +472,11 @@
       "submit": "Add vehicle",
       "submitting": "Adding…",
       "save": "Save changes",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "salik": "Salik tag",
+      "salikUnknown": "Not recorded",
+      "salikActive": "Active",
+      "salikInactive": "Not active"
     },
     "detail": {
       "back": "← Back to vehicles",
@@ -530,6 +534,34 @@
         "negative": "A reading cannot be below zero.",
         "implausible": "That reading is above {max, number} km. Check for an extra digit.",
         "backwards": "The odometer already reads {current, number} km. A new reading cannot be lower."
+      }
+    },
+    "papers": {
+      "registrationIssue": "Registration issue date",
+      "registrationExpiry": "Registration expiry date",
+      "mulkiya": {
+        "front": "Mulkiya photo or PDF",
+        "back": "Mulkiya back"
+      },
+      "fileHint": "PDF or photo, up to {limitMb} MB.",
+      "backHint": "Optional. Only if the back is a separate photo.",
+      "insuranceTitle": "Insurance",
+      "insuranceHint": "Leave this empty to add it later on the car’s page.",
+      "insurer": "Insurance company",
+      "insuranceIssue": "Insurance issue date",
+      "insuranceExpiry": "Insurance expiry date",
+      "errors": {
+        "registrationIssue": "Enter the registration issue date.",
+        "registrationFuture": "The registration issue date cannot be in the future.",
+        "registrationExpiry": "Enter the registration expiry date.",
+        "registrationOrder": "The registration expiry date must be after the issue date.",
+        "mulkiyaFile": "Upload the mulkiya, or clear the registration dates and add them later.",
+        "insurer": "Enter the insurance company.",
+        "insuranceIssue": "Enter the insurance issue date.",
+        "insuranceExpiry": "Enter the insurance expiry date.",
+        "insuranceOrder": "The insurance expiry date must be after the issue date.",
+        "policyNumber": "Enter the insurance policy number.",
+        "premium": "Enter the insurance premium in AED, for example 2,000."
       }
     }
   },

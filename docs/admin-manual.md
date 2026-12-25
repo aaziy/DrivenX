@@ -95,6 +95,11 @@ A vehicle needs a make, model, year, plate and chassis number. Two things are en
 - **The odometer never goes backwards.** A reading lower than the last is refused, because
   excess mileage at the end of a contract is settled against it.
 
+The Add vehicle form can also take the registration (mulkiya) dates and scan, the insurance
+and whether the Salik tag is active. Each section may be left empty and added later on the
+car's page, but not half filled in. Insurance needs its policy number and premium as well as
+the company and dates, because the premium is a cost in the car's profit.
+
 A car's status — Available, Reserved, Rented, Lease-to-Own, Maintenance, Accident,
 Returned, Sold, Inactive — mostly changes on its own as contracts start and end. Where you
 can change it by hand, the system offers only the moves that make sense from where it is.

@@ -51,11 +51,16 @@ import {
 } from "@drivenx/db";
 
 import { asActor, requirePermission } from "@/lib/auth";
+import { discardFiles, newRecordId, recordDocument, storeFiles, type StoredFile } from "@/lib/document-files";
 import { toUserMessage } from "@/lib/log";
+
+import { readMulkiya, readPolicy, type MulkiyaUpload, type PolicyFields } from "./new-vehicle-papers";
 
 export interface VehicleFormState {
   error?: string;
   success?: string;
+  /** Changes on each successful save, so the fields start afresh. */
+  version?: number;
 }
 
 const text = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim();
@@ -72,7 +77,10 @@ function money(input: string): Fils | null | "invalid" {
   }
 }
 
-type VehicleFields = Omit<NewVehicle, "currentMileageKm">;
+type VehicleFields = Omit<NewVehicle, "currentMileageKm" | "id">;
+
+/** Blank is "nobody has said", which is not the same as inactive. */
+const SALIK: Record<string, boolean> = { active: true, inactive: false };
 
 /**
  * Everything the create and edit forms share. Returns the first problem as a translated
@@ -142,6 +150,7 @@ async function readVehicleForm(
       // Only the cost that applies to this kind of ownership is kept. A company car's
       // cost is what was paid for it; a leased car's is what is paid each month.
       purchasePriceFils: ownershipType === "COMPANY_OWNED" ? purchasePrice : null,
+      salikActive: SALIK[text(formData, "salik")] ?? null,
       supplierMonthlyCostFils: ownershipType === "B2B_SUPPLIER" ? monthlyCost : null,
       notes: optional(formData, "notes"),
     },
@@ -182,13 +191,51 @@ export async function createVehicleAction(
   const mileage = Number(text(formData, "currentMileageKm") || "0");
   if (!Number.isInteger(mileage) || mileage < 0) return { error: t("mileage.notWholeNumber") };
 
-  let vehicleId: string;
+  let mulkiya: MulkiyaUpload | null = null;
+  if (principal.permissions.has("document.upload")) {
+    const read = await readMulkiya(formData);
+    if (read.error !== undefined) return { error: read.error };
+    mulkiya = read.mulkiya;
+  }
+  let policy: PolicyFields | null = null;
+  if (principal.permissions.has("insurance.manage")) {
+    const read = await readPolicy(formData);
+    if (read.error !== undefined) return { error: read.error };
+    policy = read.policy;
+  }
+
+  const vehicleId = newRecordId();
+  let stored: StoredFile[] = [];
   try {
-    const vehicle = await asActor(principal, () =>
-      createVehicle({ ...result.data, currentMileageKm: mileage }, principal.id),
+    if (mulkiya) {
+      stored = await storeFiles("VEHICLE", vehicleId, mulkiya.back ? [mulkiya.front, mulkiya.back] : [mulkiya.front]);
+    }
+    // The car, its policy and its mulkiya together or not at all: a car saved without the
+    // rest would refuse the second attempt as a duplicate plate.
+    await asActor(principal, () =>
+      prisma.$transaction(async (tx) => {
+        await createVehicle({ ...result.data, id: vehicleId, currentMileageKm: mileage }, principal.id, tx);
+        if (policy) await createPolicy({ ...policy, vehicleId }, principal.id, tx);
+        if (mulkiya) {
+          const category = await tx.documentCategory.findUniqueOrThrow({ where: { key: "mulkiya" } });
+          await recordDocument(tx, {
+            ownerType: "VEHICLE",
+            ownerId: vehicleId,
+            category,
+            documentNumber: null,
+            issueDate: mulkiya.issueDate,
+            expiryDate: mulkiya.expiryDate,
+            issuingCountry: null,
+            uploadedById: principal.id,
+            front: stored[0]!,
+            back: stored[1] ?? null,
+          });
+        }
+      }),
     );
-    vehicleId = vehicle.id;
   } catch (error) {
+    await discardFiles(stored);
+    if (error instanceof InsuranceRuleError) return { error: await explainInsurance(error, "createVehicle") };
     return { error: (await duplicateMessage(error)) ?? (await toUserMessage("createVehicle", error)) };
   }
 
@@ -238,7 +285,7 @@ export async function updateVehicleAction(
 
   revalidatePath("/vehicles");
   revalidatePath(`/vehicles/${vehicleId}`);
-  return { success: tv("updated") };
+  return { success: tv("updated"), version: Date.now() };
 }
 
 export async function changeVehicleStatusAction(

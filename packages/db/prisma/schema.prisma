@@ -552,6 +552,9 @@ model Vehicle {
   purchasePriceFils       BigInt? @map("purchase_price_fils")
   supplierMonthlyCostFils BigInt? @map("supplier_monthly_cost_fils")
 
+  /// Whether the Salik (road toll) tag is active. Null: nobody has said.
+  salikActive Boolean? @map("salik_active")
+
   status VehicleStatus @default(AVAILABLE)
   notes  String?
 

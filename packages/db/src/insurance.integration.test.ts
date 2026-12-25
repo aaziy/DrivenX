@@ -170,3 +170,35 @@ describe("the books", () => {
     });
   });
 });
+
+describe("a car and its policy saved together", () => {
+  it("leaves neither behind when the policy is refused", async () => {
+    const first = policy();
+    await createPolicy(first, null);
+    const vin = `JTDTWO${String(Date.now()).slice(-11)}`;
+
+    await expect(
+      prisma.$transaction(async (tx) => {
+        const car = await createVehicle(
+          {
+            make: "Kia",
+            model: "K5",
+            year: 2025,
+            plateEmirate: "DUBAI",
+            plateCode: "T",
+            plateNumber: "12345",
+            vin,
+            currentMileageKm: 100,
+            ownershipType: "COMPANY_OWNED",
+            salikActive: true,
+          },
+          null,
+          tx,
+        );
+        await createPolicy({ ...first, vehicleId: car.id }, null, tx);
+      }),
+    ).rejects.toMatchObject({ code: "duplicatePolicyNumber" });
+
+    expect(await prisma.vehicle.count({ where: { vin } })).toBe(0);
+  });
+});
