@@ -74,6 +74,16 @@ const TEMPLATES: Record<Locale, Record<NotificationType, Template>> = {
       lead: "A supplier is owed.",
       action: "Open the supplier in DrivenX",
     },
+    CHEQUE_TO_PAY: {
+      subject: (title) => `DrivenX: ${title}`,
+      lead: "A cheque we wrote needs attention.",
+      action: "Open cheques in DrivenX",
+    },
+    CHEQUE_TO_BANK: {
+      subject: (title) => `DrivenX: ${title}`,
+      lead: "A customer's cheque needs attention.",
+      action: "Open cheques in DrivenX",
+    },
   },
   ar: {
     DOCUMENT_EXPIRY: {
@@ -110,6 +120,16 @@ const TEMPLATES: Record<Locale, Record<NotificationType, Template>> = {
       subject: (title) => `درِفن إكس: ${title}`,
       lead: "مستحقات لمورّد.",
       action: "افتح المورّد في درِفن إكس",
+    },
+    CHEQUE_TO_PAY: {
+      subject: (title) => `درِفن إكس: ${title}`,
+      lead: "شيك صادر منا يحتاج إلى متابعة.",
+      action: "افتح الشيكات في درِفن إكس",
+    },
+    CHEQUE_TO_BANK: {
+      subject: (title) => `درِفن إكس: ${title}`,
+      lead: "شيك من عميل يحتاج إلى متابعة.",
+      action: "افتح الشيكات في درِفن إكس",
     },
   },
 };

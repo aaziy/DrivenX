@@ -33,6 +33,11 @@ export const COST_CATEGORIES = [
   "cost.cleaning",
   "cost.parking",
   "cost.recovery",
+  "cost.office_rent",
+  "cost.salaries",
+  "cost.utilities",
+  "cost.bank_charges",
+  "cost.marketing",
   "cost.overhead",
   "cost.other",
 ] as const;

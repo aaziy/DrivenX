@@ -49,6 +49,7 @@ import {
   createPolicy,
   createVehicle,
   fromDbDate,
+  issueCheques,
   issueDueInstallments,
   lodgeClaim,
   nextCustomerCode,
@@ -56,6 +57,7 @@ import {
   openSettlement,
   prisma,
   raiseDueSupplierInvoices,
+  receiveCheques,
   recordAccident,
   recordExpense,
   recordFine,
@@ -1013,13 +1015,14 @@ async function main(): Promise<void> {
     for (let month = -5; month <= 0; month += 1) {
       await recordExpense(
         {
-          category: "OVERHEAD",
+          category: "OFFICE_RENT",
           allocation: "COMPANY",
           incurredOn: firstOf(month),
           description: "Office rent",
           supplierName: "Business Bay Properties",
           netFils: aed("6500"),
           vatBasisPoints: 500,
+          paymentMethod: "BANK_TRANSFER",
         },
         finance,
       );
@@ -1030,10 +1033,44 @@ async function main(): Promise<void> {
           incurredOn: firstOf(month),
           description: "Software and hosting",
           netFils: aed("450"),
+          paymentMethod: "CARD",
         },
         finance,
       );
     }
+    // The new lease year is paid by post-dated cheques, the first within a week or so.
+    await issueCheques(
+      {
+        chequeNumber: "000241",
+        bankName: "Emirates NBD",
+        chequeDate: on(0, 6),
+        count: 6,
+        everyMonths: 1,
+        partyName: "Business Bay Properties",
+        description: "Office rent",
+        amountFils: aed("6500"),
+        vatIncluded: false,
+        cost: { category: "OFFICE_RENT", allocation: "COMPANY", vatBasisPoints: 500 },
+      },
+      { actorId: finance, today: TODAY },
+    );
+    const payer = await prisma.contract.findFirstOrThrow({
+      where: { status: "ACTIVE" },
+      orderBy: { number: "asc" },
+      select: { id: true, monthlyRentalFils: true },
+    });
+    await receiveCheques(
+      {
+        contractId: payer.id,
+        chequeNumber: "100418",
+        bankName: "ADCB",
+        chequeDate: on(0, 3),
+        count: 4,
+        everyMonths: 1,
+        amountFils: (payer.monthlyRentalFils * 105n) / 100n,
+      },
+      { actorId: finance, today: TODAY },
+    );
     await recordExpense(
       {
         category: "REGISTRATION",
@@ -1053,6 +1090,8 @@ async function main(): Promise<void> {
         incurredOn: on(0, -6),
         description: "Fuel before a customer viewing",
         netFils: aed("180"),
+        incurredTime: "10:40",
+        paymentMethod: "CASH",
       },
       operations,
     );
@@ -1125,7 +1164,7 @@ async function main(): Promise<void> {
     );
     console.log("Demo staff, all with DEMO_STAFF_PASSWORD:");
     for (const person of STAFF) console.log(`  ${person.email.padEnd(28)} ${person.role}`);
-    console.log("Now run the nightly jobs once, so the alerts appear: expiry-scan, maintenance-due.");
+    console.log("Now run the nightly jobs once, so the alerts appear: expiry-scan, maintenance-due, cheques-due.");
   });
 }
 

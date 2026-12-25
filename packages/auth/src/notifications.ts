@@ -25,6 +25,8 @@ const VISIBILITY: Record<NotificationType, PermissionKey> = {
   CONTRACT_EXPIRY: "contract.view",
   MAINTENANCE_DUE: "maintenance.view",
   SUPPLIER_PAYMENT_DUE: "supplier_invoice.view",
+  CHEQUE_TO_PAY: "expense.view",
+  CHEQUE_TO_BANK: "payment.view",
 };
 
 /** The permission that entitles somebody to see this kind of notification. */

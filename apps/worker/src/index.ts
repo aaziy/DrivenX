@@ -12,6 +12,7 @@
 import { prisma } from "@drivenx/db";
 import { logger } from "@drivenx/logger";
 
+import { runChequesDueLogged } from "./cheques-due";
 import { runContractsDailyLogged } from "./contracts-daily";
 import { runDeliverNotificationsLogged } from "./deliver-notifications";
 import { runExpiryScanLogged } from "./expiry-scan";
@@ -20,6 +21,7 @@ import { runMaintenanceDueLogged } from "./maintenance-due";
 const JOBS = {
   "expiry-scan": runExpiryScanLogged,
   "contracts-daily": runContractsDailyLogged,
+  "cheques-due": runChequesDueLogged,
   "maintenance-due": runMaintenanceDueLogged,
   "deliver-notifications": runDeliverNotificationsLogged,
 } as const;

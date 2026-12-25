@@ -28,6 +28,8 @@ export * from "./fleet/handover";
 export * from "./fleet/damage";
 export * from "./fines/status";
 export * from "./accidents/status";
+export * from "./cheques/cheques";
+export * from "./expenses/amounts";
 export * from "./expenses/categories";
 export * from "./ledger/categories";
 export * from "./notifications/types";

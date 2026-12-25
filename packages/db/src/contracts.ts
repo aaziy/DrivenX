@@ -544,79 +544,79 @@ export async function recordPayment(
   contractId: string,
   payment: NewPayment,
   options: { actorId: string | null; today: IsoDate },
+  within?: Tx,
 ): Promise<{ paymentId: string; allocated: number; creditFils: bigint }> {
   if (payment.amountFils <= 0n) throw new ContractRuleError("invalidPayment");
   if (payment.receivedOn > options.today) throw new ContractRuleError("paymentInFuture");
 
-  return prisma.$transaction(
-    async (tx) => {
-      await lockContract(tx, contractId);
+  const write = async (tx: Tx) => {
+    await lockContract(tx, contractId);
 
-      const contract = await tx.contract.findFirst({
-        where: { id: contractId, deletedAt: null },
-        select: { id: true, status: true, customerId: true },
+    const contract = await tx.contract.findFirst({
+      where: { id: contractId, deletedAt: null },
+      select: { id: true, status: true, customerId: true },
+    });
+    if (!contract) throw new ContractRuleError("contractNotFound");
+    if (!["ACTIVE", "OVERDUE", "COMPLETED"].includes(contract.status)) {
+      throw new ContractRuleError("contractNotLive");
+    }
+
+    const open = await tx.installment.findMany({
+      where: { contractId, waivedAt: null },
+      select: { id: true, dueDate: true, sequence: true, grossFils: true, paidFils: true },
+    });
+    const { allocations, creditFils } = allocatePayment(
+      payment.amountFils,
+      open.map((item) => ({ ...item, dueDate: fromDbDate(item.dueDate), waived: false })),
+    );
+
+    const created = await tx.payment.create({
+      data: {
+        contractId,
+        customerId: contract.customerId,
+        receivedOn: toDbDate(payment.receivedOn),
+        amountFils: payment.amountFils,
+        method: payment.method,
+        reference: payment.reference ?? null,
+        notes: payment.notes ?? null,
+        creditFils,
+        recordedById: options.actorId,
+      },
+    });
+
+    if (allocations.length > 0) {
+      await tx.paymentAllocation.createMany({
+        data: allocations.map((allocation) => ({ paymentId: created.id, ...allocation })),
       });
-      if (!contract) throw new ContractRuleError("contractNotFound");
-      if (!["ACTIVE", "OVERDUE", "COMPLETED"].includes(contract.status)) {
-        throw new ContractRuleError("contractNotLive");
-      }
+    }
 
-      const open = await tx.installment.findMany({
-        where: { contractId, waivedAt: null },
-        select: { id: true, dueDate: true, sequence: true, grossFils: true, paidFils: true },
-      });
-      const { allocations, creditFils } = allocatePayment(
-        payment.amountFils,
-        open.map((item) => ({ ...item, dueDate: fromDbDate(item.dueDate), waived: false })),
-      );
-
-      const created = await tx.payment.create({
+    // The contract row is locked, so these reads and writes cannot interleave with
+    // another payment on the same contract.
+    for (const allocation of allocations) {
+      const item = open.find((candidate) => candidate.id === allocation.installmentId)!;
+      const paidFils = item.paidFils + allocation.amountFils;
+      await tx.installment.update({
+        where: { id: item.id },
         data: {
-          contractId,
-          customerId: contract.customerId,
-          receivedOn: toDbDate(payment.receivedOn),
-          amountFils: payment.amountFils,
-          method: payment.method,
-          reference: payment.reference ?? null,
-          notes: payment.notes ?? null,
-          creditFils,
-          recordedById: options.actorId,
+          paidFils,
+          status: installmentStatus(
+            {
+              dueDate: fromDbDate(item.dueDate),
+              grossFils: item.grossFils,
+              paidFils,
+              waived: false,
+            },
+            options.today,
+          ),
         },
       });
+    }
 
-      if (allocations.length > 0) {
-        await tx.paymentAllocation.createMany({
-          data: allocations.map((allocation) => ({ paymentId: created.id, ...allocation })),
-        });
-      }
+    await refreshContractStatus(tx, contractId, options.actorId);
+    return { paymentId: created.id, allocated: allocations.length, creditFils };
+  };
 
-      // The contract row is locked, so these reads and writes cannot interleave with
-      // another payment on the same contract.
-      for (const allocation of allocations) {
-        const item = open.find((candidate) => candidate.id === allocation.installmentId)!;
-        const paidFils = item.paidFils + allocation.amountFils;
-        await tx.installment.update({
-          where: { id: item.id },
-          data: {
-            paidFils,
-            status: installmentStatus(
-              {
-                dueDate: fromDbDate(item.dueDate),
-                grossFils: item.grossFils,
-                paidFils,
-                waived: false,
-              },
-              options.today,
-            ),
-          },
-        });
-      }
-
-      await refreshContractStatus(tx, contractId, options.actorId);
-      return { paymentId: created.id, allocated: allocations.length, creditFils };
-    },
-    { timeout: 30_000 },
-  );
+  return within ? write(within) : prisma.$transaction(write, { timeout: 30_000 });
 }
 
 /**

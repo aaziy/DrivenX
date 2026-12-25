@@ -175,13 +175,30 @@ Only money that actually arrives comes off the cost. What is left — the excess
 the insurer disallowed — stays as a cost of running that car, which is what the profit
 figures should show.
 
-**Expenses** — registration, fuel, Salik, cleaning, parking, recovery, and the office costs
-that belong to no car. Charge each to a car, to a contract, or to the company. Company costs
+**Expenses** — registration, fuel, Salik, cleaning, parking, recovery, insurance other than a
+car's own policy, and the office costs that belong to no car: rent, salaries, utilities, bank
+charges, marketing. Charge each to a car, to a contract, or to the company. Company costs
 deliberately cannot be charged to a car: office rent is not one vehicle's cost, and letting
 it be filed against one would quietly distort that car's profitability for ever.
 
 Government charges default to no VAT, because there is none on them to reclaim. A private
-car park does charge VAT, and you can say so.
+car park does charge VAT, and you can say so. Type the amount as it is on the receipt and say
+whether the 5% is included in it; the form shows the split before you save. **Paid by** is
+cash, card, bank transfer or cheque.
+
+**Cheques we write** — record the expense and choose *Cheque*. For a year of rent, enter the
+first cheque and how many there are: the numbers and dates follow on. A cheque counts as a
+cost on its own date, not on the day you enter it. If you cancel it, or the bank returns it,
+the cost comes back out of that month. If the cost is already in the system (a supplier's
+monthly bill, or a car's insurance policy), tick the box that says so and only the cheque is
+tracked. When it clears, record the supplier's payment on the contract as usual.
+
+**Cheques customers give you** — add them on the **Cheques** page against the contract, one or
+a whole set. They are not counted as paid until you mark each one **Cleared**, which records
+the payment on the contract. A returned cheque records nothing, so the instalment stays owed.
+
+You are reminded 7, 3 and 1 days before every cheque, and once more if its date passes and
+nobody has said whether it cleared. That answer is final: a replacement is a new cheque.
 
 ## What the reports answer
 

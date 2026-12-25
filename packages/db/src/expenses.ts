@@ -19,12 +19,14 @@ import {
   vatOn,
   type ExpenseAllocation,
   type ExpenseCategory,
+  type ExpensePaymentMethod,
   type IsoDate,
 } from "@drivenx/core";
 
-import { toDbDate } from "./dates";
+import { fromDbDate, toDbDate } from "./dates";
 import { prisma } from "./index";
 import { postToLedger } from "./ledger";
+import type { Tx } from "./tx";
 
 export type ExpenseRuleCode =
   | "invalidExpense"
@@ -56,7 +58,50 @@ export interface NewExpense {
   netFils: bigint;
   /** Left out, it follows from the category: government charges carry none. */
   vatBasisPoints?: number;
+  /** Given when the amount was typed with VAT inside; otherwise worked out from the net. */
+  vatFils?: bigint;
+  /** HH:MM, Dubai time. */
+  incurredTime?: string | null;
+  paymentMethod?: ExpensePaymentMethod | null;
   notes?: string | null;
+  /** For a cheque reaching its date after the car or contract it was charged to is gone. */
+  allowArchived?: boolean;
+}
+
+/**
+ * The car, contract and customer a cost lands on, checked to exist.
+ *
+ * A contract's car and customer are taken from it rather than asked for: they are facts
+ * about the contract, and two places to state them is two places to disagree.
+ */
+export async function expenseTarget(
+  tx: Tx,
+  input: Pick<NewExpense, "allocation" | "vehicleId" | "contractId" | "allowArchived">,
+): Promise<{ vehicleId: string | null; contractId: string | null; customerId: string | null }> {
+  const needs = allocationDimensions(input.allocation);
+  if (needs.needsVehicle && !input.vehicleId) throw new ExpenseRuleError("vehicleRequired");
+  if (needs.needsContract && !input.contractId) throw new ExpenseRuleError("contractRequired");
+  const present = input.allowArchived ? {} : { deletedAt: null };
+
+  if (needs.needsVehicle) {
+    const vehicle = await tx.vehicle.findFirst({
+      where: { id: input.vehicleId as string, ...present },
+      select: { id: true },
+    });
+    if (!vehicle) throw new ExpenseRuleError("vehicleNotFound");
+    return { vehicleId: vehicle.id, contractId: null, customerId: null };
+  }
+
+  if (needs.needsContract) {
+    const contract = await tx.contract.findFirst({
+      where: { id: input.contractId as string, ...present },
+      select: { id: true, vehicleId: true, customerId: true },
+    });
+    if (!contract) throw new ExpenseRuleError("contractNotFound");
+    return { vehicleId: contract.vehicleId, contractId: contract.id, customerId: contract.customerId };
+  }
+
+  return { vehicleId: null, contractId: null, customerId: null };
 }
 
 /**
@@ -65,43 +110,15 @@ export interface NewExpense {
  * Posted on the day it was incurred, and only the net: whatever VAT is reclaimable is
  * the FTA's, not a cost, exactly as for maintenance and supplier invoices.
  */
-export async function recordExpense(input: NewExpense, actorId: string | null) {
+export async function recordExpense(input: NewExpense, actorId: string | null, within?: Tx) {
   const description = input.description.trim();
   if (!description || input.netFils < 0n) throw new ExpenseRuleError("invalidExpense");
 
-  const needs = allocationDimensions(input.allocation);
-  if (needs.needsVehicle && !input.vehicleId) throw new ExpenseRuleError("vehicleRequired");
-  if (needs.needsContract && !input.contractId) throw new ExpenseRuleError("contractRequired");
-
   const vatBasisPoints = input.vatBasisPoints ?? defaultVatBasisPoints(input.category);
-  const vatFils = vatOn(input.netFils, vatBasisPoints);
+  const vatFils = input.vatFils ?? vatOn(input.netFils, vatBasisPoints);
 
-  return prisma.$transaction(async (tx) => {
-    let vehicleId: string | null = null;
-    let contractId: string | null = null;
-    let customerId: string | null = null;
-
-    if (input.allocation === "VEHICLE") {
-      const vehicle = await tx.vehicle.findFirst({
-        where: { id: input.vehicleId as string, deletedAt: null },
-        select: { id: true },
-      });
-      if (!vehicle) throw new ExpenseRuleError("vehicleNotFound");
-      vehicleId = vehicle.id;
-    }
-
-    if (input.allocation === "CONTRACT") {
-      const contract = await tx.contract.findFirst({
-        where: { id: input.contractId as string, deletedAt: null },
-        select: { id: true, vehicleId: true, customerId: true },
-      });
-      if (!contract) throw new ExpenseRuleError("contractNotFound");
-      contractId = contract.id;
-      // Taken from the contract rather than asked for: a contract's car and customer are
-      // facts about the contract, and two places to state them is two places to disagree.
-      vehicleId = contract.vehicleId;
-      customerId = contract.customerId;
-    }
+  const write = async (tx: Tx) => {
+    const { vehicleId, contractId, customerId } = await expenseTarget(tx, input);
 
     const expense = await tx.expense.create({
       data: {
@@ -111,6 +128,7 @@ export async function recordExpense(input: NewExpense, actorId: string | null) {
         contractId,
         customerId,
         incurredOn: toDbDate(input.incurredOn),
+        incurredTime: input.incurredTime || null,
         description,
         supplierName: input.supplierName?.trim() || null,
         referenceNumber: input.referenceNumber?.trim() || null,
@@ -118,6 +136,7 @@ export async function recordExpense(input: NewExpense, actorId: string | null) {
         vatBasisPoints,
         vatFils,
         grossFils: input.netFils + vatFils,
+        paymentMethod: input.paymentMethod ?? null,
         notes: input.notes?.trim() || null,
         createdById: actorId,
       },
@@ -140,6 +159,37 @@ export async function recordExpense(input: NewExpense, actorId: string | null) {
     }
 
     return expense;
+  };
+
+  return within ? write(within) : prisma.$transaction(write);
+}
+
+/**
+ * Take back an expense whose cheque was never paid.
+ *
+ * The ledger is append-only, so this is an opposite entry rather than a deletion (INV-7).
+ * Dated the day of the original, unlike a waiver: the money never moved, so the month it
+ * was counted in has to come out as though it had not been.
+ */
+export async function reverseExpense(tx: Tx, expenseId: string): Promise<void> {
+  const expense = await tx.expense.findFirst({ where: { id: expenseId, deletedAt: null } });
+  if (!expense) throw new ExpenseRuleError("expenseNotFound");
+  await tx.expense.update({ where: { id: expenseId }, data: { deletedAt: new Date() } });
+
+  const original = await tx.ledgerEntry.findFirst({ where: { sourceType: "Expense", sourceId: expenseId } });
+  if (!original) return;
+  await postToLedger(tx, {
+    occurredOn: fromDbDate(original.occurredOn),
+    direction: "COST",
+    category: original.category,
+    amountFils: -original.amountFils,
+    vehicleId: original.vehicleId,
+    contractId: original.contractId,
+    customerId: original.customerId,
+    sourceType: "ExpenseReversal",
+    sourceId: expenseId,
+    reversesId: original.id,
+    memo: original.memo,
   });
 }
 
@@ -168,7 +218,7 @@ export async function listExpenses(query: ExpenseQuery = {}) {
           }
         : {}),
     },
-    orderBy: [{ incurredOn: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ incurredOn: "desc" }, { incurredTime: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     take: query.take ?? 200,
     include: {
       vehicle: { select: { id: true, code: true, make: true, model: true, plateCode: true, plateNumber: true } },

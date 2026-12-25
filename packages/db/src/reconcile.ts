@@ -157,5 +157,17 @@ export async function reconcile(): Promise<Violation[]> {
     }
   }
 
+  // INV-13: an expense is in the ledger at its net, and one taken back comes to nothing.
+  const expenses = await prisma.$queryRaw<Array<{ id: string; ledger: bigint; expected: bigint }>>`
+    SELECT e.id, COALESCE(SUM(l.amount_fils), 0)::bigint AS ledger,
+      (CASE WHEN e.deleted_at IS NULL THEN e.net_fils ELSE 0 END)::bigint AS expected
+    FROM expenses e
+    LEFT JOIN ledger_entries l ON l.source_id = e.id AND l.source_type IN ('Expense', 'ExpenseReversal')
+    GROUP BY e.id
+    HAVING COALESCE(SUM(l.amount_fils), 0) <> CASE WHEN e.deleted_at IS NULL THEN e.net_fils ELSE 0 END`;
+  for (const row of expenses) {
+    violations.push({ invariant: "INV-13", subject: row.id, detail: `ledger ${row.ledger} ≠ expense ${row.expected}` });
+  }
+
   return violations;
 }

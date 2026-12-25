@@ -14,6 +14,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 0  2 * * *  cd /opt/drivenx && docker compose -f docker-compose.prod.yml run --rm -T worker expiry-scan          >> /var/log/drivenx/jobs.log 2>&1
 15 2 * * *  cd /opt/drivenx && docker compose -f docker-compose.prod.yml run --rm -T worker contracts-daily      >> /var/log/drivenx/jobs.log 2>&1
 30 2 * * *  cd /opt/drivenx && docker compose -f docker-compose.prod.yml run --rm -T worker maintenance-due      >> /var/log/drivenx/jobs.log 2>&1
+45 2 * * *  cd /opt/drivenx && docker compose -f docker-compose.prod.yml run --rm -T worker cheques-due          >> /var/log/drivenx/jobs.log 2>&1
 
 # Seven, not two: an alert that arrives at two in the morning is read at nine anyway,
 # having woken somebody's phone for nothing.

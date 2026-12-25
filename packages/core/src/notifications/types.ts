@@ -15,6 +15,8 @@ export const NOTIFICATION_TYPES = [
   "CONTRACT_EXPIRY",
   "MAINTENANCE_DUE",
   "SUPPLIER_PAYMENT_DUE",
+  "CHEQUE_TO_PAY",
+  "CHEQUE_TO_BANK",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

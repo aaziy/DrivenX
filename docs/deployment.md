@@ -77,13 +77,14 @@ in both database URLs. Symptom of getting this wrong: `P1010: User was denied ac
 
 ## 4. The jobs
 
-Four, each idempotent and safe to run twice:
+Five, each idempotent and safe to run twice:
 
 | Job | What it does | Suggested time |
 |---|---|---|
 | `expiry-scan` | Documents and insurance policies approaching expiry → notifications at 60/30/15/7 days | 02:00 |
 | `contracts-daily` | Instalments Upcoming → Due → Overdue, and issues what has fallen due | 02:15 |
 | `maintenance-due` | Cars approaching a service by date or distance | 02:30 |
+| `cheques-due` | Costs the cheques DrivenX wrote on their date, and reminds 7/3/1 days before any cheque | 02:45 |
 | `deliver-notifications` | Sends what has been raised, one message per person | 07:00 |
 
 ```bash
@@ -127,7 +128,7 @@ survivable; the reverse is not.
 | `deploy/env.production.example` | Every setting the server needs, with how to generate each secret |
 | `deploy/server-setup.sh` | Once, as root, on a fresh Ubuntu 24.04: timezone, Docker, firewall, a `drivenx` user, the backup passphrase |
 | `deploy/deploy.sh` | Every deploy: back up, build, migrate, restart. `--first-run` also creates the bucket and the first admin |
-| `deploy/crontab` | The four nightly jobs and the 03:30 backup |
+| `deploy/crontab` | The five nightly jobs and the 03:30 backup |
 | `deploy/backup.sh` | Encrypted backup of the database **and** the documents |
 | `deploy/restore-check.sh` | Restores a backup into a scratch database, counts it, drops it |
 | `deploy/demo-data.sh` | Fills an **empty** server with a made-up business for demonstrations |

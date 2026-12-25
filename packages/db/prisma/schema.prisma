@@ -90,6 +90,7 @@ model User {
   insuranceClaims       InsuranceClaim[]
   claimStatusChanges    ClaimStatusChange[]
   expenses              Expense[]
+  cheques               Cheque[]
   settlementsOpened     Settlement[]           @relation("SettlementOpenedBy")
   settlementsSettled    Settlement[]           @relation("SettlementSettledBy")
   settlementLines       SettlementLine[]
@@ -438,6 +439,10 @@ enum NotificationType {
   CONTRACT_EXPIRY
   MAINTENANCE_DUE
   SUPPLIER_PAYMENT_DUE
+  /// A cheque DrivenX wrote is coming up, or its day has passed unsettled.
+  CHEQUE_TO_PAY
+  /// The same for a cheque a customer handed over.
+  CHEQUE_TO_BANK
 
   @@map("notification_type")
 }
@@ -570,6 +575,7 @@ model Vehicle {
   fines             Fine[]
   accidents         Accident[]
   expenses          Expense[]
+  cheques           Cheque[]
 
   createdById String? @map("created_by_id")
   createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
@@ -679,12 +685,14 @@ enum InstallmentStatus {
   @@map("installment_status")
 }
 
-/// How money moves (client, 2026-09-20). Cheques are not used, so there is no
-/// post-dated cheque tracking; Tamara and Tabby are the buy-now-pay-later providers.
+/// How money moves (client, 2026-09-20). Tamara and Tabby are the buy-now-pay-later
+/// providers. Cheques were left out then and brought back on 2026-12-26; one dated for a
+/// future day is a `Cheque` until its day comes.
 enum PaymentMethod {
   CASH
   BANK_TRANSFER
   CARD
+  CHEQUE
   TAMARA
   TABBY
   OTHER
@@ -744,6 +752,7 @@ model Contract {
   fines            Fine[]
   accidents        Accident[]
   expenses         Expense[]
+  cheques          Cheque[]
   settlement       Settlement?
   maintenance      MaintenanceRecord[]
 
@@ -849,6 +858,8 @@ model Payment {
   creditFils BigInt        @default(0) @map("credit_fils")
 
   allocations PaymentAllocation[]
+  /// The cheque it came by, when it was one held until its date.
+  cheque      Cheque?
 
   recordedById String?  @map("recorded_by_id")
   recordedBy   User?    @relation(fields: [recordedById], references: [id], onDelete: SetNull)
@@ -1767,6 +1778,12 @@ enum ExpenseCategory {
   CLEANING
   PARKING
   RECOVERY
+  INSURANCE
+  OFFICE_RENT
+  SALARIES
+  UTILITIES
+  BANK_CHARGES
+  MARKETING
   OVERHEAD
   OTHER
 
@@ -1808,6 +1825,8 @@ model Expense {
   customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
   incurredOn      DateTime @map("incurred_on") @db.Date
+  /// The time on the receipt, Dubai time, as HH:MM. Null when nobody noted it.
+  incurredTime    String?  @map("incurred_time") @db.VarChar(5)
   description     String
   supplierName    String?  @map("supplier_name")
   referenceNumber String?  @map("reference_number")
@@ -1817,6 +1836,11 @@ model Expense {
   vatFils        BigInt @map("vat_fils")
   /// What was actually paid.
   grossFils      BigInt @map("gross_fils")
+
+  /// Null on expenses recorded before 2026-12-26, when nobody was asked.
+  paymentMethod PaymentMethod? @map("payment_method")
+  /// The cheque that paid it, when one did.
+  cheque        Cheque?
 
   notes String?
 
@@ -1831,6 +1855,77 @@ model Expense {
   @@index([contractId])
   @@index([category])
   @@map("expenses")
+}
+
+enum ChequeDirection {
+  /// Written by DrivenX.
+  ISSUED
+  /// Handed over by a customer.
+  RECEIVED
+
+  @@map("cheque_direction")
+}
+
+enum ChequeStatus {
+  SCHEDULED
+  CLEARED
+  /// The bank sent it back unpaid.
+  RETURNED
+  CANCELLED
+
+  @@map("cheque_status")
+}
+
+/// A cheque waiting for its date (client, 2026-12-26).
+///
+/// A promise, not money, so entering one posts nothing. One DrivenX wrote becomes an
+/// expense on its date; a customer's becomes a payment when the bank clears it. An issued
+/// cheque with no category pays for something already counted elsewhere (a supplier's
+/// monthly bill, a car's insurance policy) and is only tracked.
+model Cheque {
+  id        String          @id @default(cuid())
+  direction ChequeDirection
+  status    ChequeStatus    @default(SCHEDULED)
+
+  chequeNumber String   @map("cheque_number")
+  bankName     String   @map("bank_name")
+  chequeDate   DateTime @map("cheque_date") @db.Date
+  /// What is written on it, VAT included.
+  amountFils   BigInt   @map("amount_fils")
+  /// Who it is made out to, or who gave it.
+  partyName    String   @map("party_name")
+  description  String?
+  /// Shared by cheques entered together.
+  seriesId     String?  @map("series_id")
+
+  /// What the expense will be, held until the cheque's date. Issued cheques only.
+  category       ExpenseCategory?
+  allocation     ExpenseAllocation?
+  vatBasisPoints Int?               @map("vat_basis_points")
+  netFils        BigInt?            @map("net_fils")
+
+  vehicleId  String?   @map("vehicle_id")
+  vehicle    Vehicle?  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  /// The contract a received cheque pays, or an issued one is charged to.
+  contractId String?   @map("contract_id")
+  contract   Contract? @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  expenseId String?  @unique @map("expense_id")
+  expense   Expense? @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  paymentId String?  @unique @map("payment_id")
+  payment   Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  /// The day the bank cleared or returned it, or it was cancelled.
+  settledOn DateTime? @map("settled_on") @db.Date
+
+  createdById String?  @map("created_by_id")
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([direction, status, chequeDate])
+  @@index([contractId])
+  @@map("cheques")
 }
 
 // ===========================================================================

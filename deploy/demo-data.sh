@@ -25,7 +25,7 @@ echo "==> loading the demo business"
 dc run --rm -T -e DEMO_SEED=yes -e DEMO_STAFF_PASSWORD tools db:seed:demo
 
 echo "==> running the nightly jobs once, so today's alerts appear"
-for job in expiry-scan maintenance-due contracts-daily; do
+for job in expiry-scan maintenance-due contracts-daily cheques-due; do
   dc run --rm -T worker "$job" >/dev/null
 done
 

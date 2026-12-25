@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { isKnownCategory } from "../ledger/categories";
 import {
   allocationDimensions,
   defaultVatBasisPoints,
@@ -13,6 +14,12 @@ describe("where an expense lands in the ledger", () => {
     expect(expenseLedgerCategory("REGISTRATION")).toBe("cost.registration");
     expect(expenseLedgerCategory("FUEL")).toBe("cost.fuel");
     expect(expenseLedgerCategory("OVERHEAD")).toBe("cost.overhead");
+  });
+
+  it("posts only to categories the reports know how to name", () => {
+    for (const category of EXPENSE_CATEGORIES) {
+      expect(isKnownCategory(expenseLedgerCategory(category)), category).toBe(true);
+    }
   });
 
   it("gives no two categories the same ledger category", () => {
@@ -33,6 +40,7 @@ describe("VAT on an expense", () => {
     expect(defaultVatBasisPoints("REGISTRATION")).toBe(0);
     expect(defaultVatBasisPoints("TOLL")).toBe(0);
     expect(defaultVatBasisPoints("PARKING")).toBe(0);
+    expect(defaultVatBasisPoints("SALARIES")).toBe(0);
   });
 
   it("assumes the standard rate on an ordinary supply", () => {

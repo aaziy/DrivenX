@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { fillCustomerName, fillIdentity, PERSONAS, signInExpectingSuccess } from "./helpers";
+import { carOnContract, PERSONAS, signInExpectingSuccess } from "./helpers";
 
 /**
  * Traffic fines (P2-07, P2-08, SOW §13), through the screens.
@@ -10,56 +10,10 @@ import { fillCustomerName, fillIdentity, PERSONAS, signInExpectingSuccess } from
  * raises a real invoice on the customer's contract rather than a number on a screen.
  */
 
-let serial = 0;
-
 const card = (page: Page) =>
   page.locator(".card", { has: page.getByRole("heading", { name: "Traffic fines" }) });
 
 const row = (page: Page, fineNumber: string) => card(page).locator("tbody tr", { hasText: fineNumber });
-
-async function choose(page: Page, label: string, text: string) {
-  const select = page.getByRole("combobox", { name: label, exact: true });
-  const value = await select.locator("option", { hasText: text }).getAttribute("value");
-  await select.selectOption(value ?? "");
-}
-
-/** A car out on a live contract, and the contract's page. */
-async function carOnContract(page: Page) {
-  serial += 1;
-  const stamp = `${Date.now()}${serial}`.slice(-9);
-  const name = `E2E Fined ${stamp}`;
-  const plate = stamp.slice(-5);
-
-  await page.goto("/customers");
-  await fillCustomerName(page, name);
-  await page.getByLabel("Mobile").fill("050 765 4321");
-  await fillIdentity(page);
-  await page.getByRole("button", { name: "Add customer" }).click();
-  await expect(page.locator(".alert-success")).toBeVisible();
-
-  await page.goto("/vehicles/new");
-  await page.getByLabel("Make").fill("Kia");
-  await page.getByRole("textbox", { name: "Model", exact: true }).fill("Seltos");
-  await page.getByRole("spinbutton", { name: "Model year" }).fill("2025");
-  await page.getByLabel("Plate code").fill("J");
-  await page.getByLabel("Plate number").fill(plate);
-  await page.getByLabel("VIN or chassis number").fill(`KNA${stamp.padStart(14, "0")}`);
-  await page.getByRole("button", { name: "Add vehicle" }).click();
-  await page.waitForURL(/\/vehicles\/(?!new)[^/]+$/);
-  const vehicleUrl = page.url();
-
-  await page.goto("/contracts/new");
-  await choose(page, "Customer", name);
-  await choose(page, "Vehicle", plate);
-  await page.getByLabel("Term (months)").fill("6");
-  await page.getByRole("textbox", { name: "Monthly rental (AED, excluding VAT)" }).fill("3,000");
-  await page.getByRole("button", { name: "Save as draft" }).click();
-  await page.waitForURL(/\/contracts\/(?!new)[^/]+$/);
-  await page.getByRole("button", { name: "Activate contract" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Active");
-
-  return { vehicleUrl, contractUrl: page.url(), name };
-}
 
 async function recordFine(page: Page, fineNumber: string) {
   const form = card(page);

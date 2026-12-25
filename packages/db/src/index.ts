@@ -211,6 +211,19 @@ export {
   type NewExpense,
 } from "./expenses";
 export {
+  ChequeRuleError,
+  chequesComingUp,
+  issueCheques,
+  listCheques,
+  postDueCheques,
+  receiveCheques,
+  settleCheque,
+  type ChequeCost,
+  type ChequeRuleCode,
+  type NewIssuedCheque,
+  type NewReceivedCheque,
+} from "./cheques";
+export {
   claimDeliveries,
   markDelivered,
   markFailed,

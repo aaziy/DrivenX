@@ -2,13 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 
-import { businessDate, Money } from "@drivenx/core";
+import { businessDate, EXPENSE_PAYMENT_METHODS, Money, type ExpensePaymentMethod } from "@drivenx/core";
 import { expenseTotals, listExpenses, prisma } from "@drivenx/db";
 
 import { requirePermission } from "@/lib/auth";
 
 import { recordExpenseAction } from "./actions";
 import { ExpenseForm } from "./expense-form";
+
+const isExpenseMethod = (method: string): method is ExpensePaymentMethod =>
+  (EXPENSE_PAYMENT_METHODS as readonly string[]).includes(method);
 
 export const metadata: Metadata = { title: "Expenses · DrivenX" };
 
@@ -62,11 +65,14 @@ export default async function ExpensesPage({
   return (
     <>
       <div className="page-header">
-        <h1>{t("title")}</h1>
-        <p className="page-subtitle">{t("subtitle")}</p>
+        <div>
+          <h1>{t("title")}</h1>
+          <p className="page-subtitle">{t("subtitle")}</p>
+        </div>
+        <Link href="/cheques">{t("chequesLink")}</Link>
       </div>
 
-      <div className="page-body">
+      <div className="page-body stack">
         <section className="card">
           <div className="card-header">
             <h2>{t("breakdown")}</h2>
@@ -128,14 +134,24 @@ export default async function ExpensesPage({
                     <th>{t("columns.description")}</th>
                     <th>{t("columns.category")}</th>
                     <th>{t("columns.chargedTo")}</th>
+                    <th>{t("columns.method")}</th>
                     <th className="numeric">{t("columns.net")}</th>
                     <th className="numeric">{t("columns.vat")}</th>
+                    <th className="numeric">{t("columns.gross")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {expenses.map((row) => (
                     <tr key={row.id}>
-                      <td style={{ whiteSpace: "nowrap" }}>{day(row.incurredOn)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        {day(row.incurredOn)}
+                        {row.incurredTime ? (
+                          <span className="muted">
+                            {" "}
+                            <bdi dir="ltr">{row.incurredTime}</bdi>
+                          </span>
+                        ) : null}
+                      </td>
                       <td>
                         {row.description}
                         {row.supplierName ? <span className="muted"> · {row.supplierName}</span> : null}
@@ -152,8 +168,22 @@ export default async function ExpensesPage({
                           <span className="muted">{t("allocations.COMPANY")}</span>
                         )}
                       </td>
+                      <td>
+                        {row.paymentMethod && isExpenseMethod(row.paymentMethod) ? (
+                          t(`methods.${row.paymentMethod}`)
+                        ) : (
+                          <span className="muted">–</span>
+                        )}
+                        {row.paymentMethod === "CHEQUE" && row.referenceNumber ? (
+                          <span className="muted">
+                            {" "}
+                            <bdi dir="ltr">{row.referenceNumber}</bdi>
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="numeric">{amount(row.netFils)}</td>
                       <td className="numeric muted">{amount(row.vatFils)}</td>
+                      <td className="numeric">{amount(row.grossFils)}</td>
                     </tr>
                   ))}
                 </tbody>

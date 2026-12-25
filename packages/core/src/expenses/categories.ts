@@ -23,12 +23,25 @@ export const EXPENSE_CATEGORIES = [
   "PARKING",
   /** Towing and roadside recovery. */
   "RECOVERY",
-  /** The office, software, salaries: real costs that belong to no one car. */
+  /** Cover that is not a car's own policy: those post their premium when they are added. */
+  "INSURANCE",
+  "OFFICE_RENT",
+  "SALARIES",
+  /** Electricity, water, internet and phones. */
+  "UTILITIES",
+  "BANK_CHARGES",
+  "MARKETING",
+  /** Any other real cost that belongs to no one car. */
   "OVERHEAD",
   "OTHER",
 ] as const;
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+/** How an expense was paid. The buy-now-pay-later methods are only ever a customer's. */
+export const EXPENSE_PAYMENT_METHODS = ["CASH", "CARD", "BANK_TRANSFER", "CHEQUE"] as const;
+
+export type ExpensePaymentMethod = (typeof EXPENSE_PAYMENT_METHODS)[number];
 
 /** Where an expense is charged. */
 export const EXPENSE_ALLOCATIONS = ["VEHICLE", "CONTRACT", "COMPANY"] as const;
@@ -52,10 +65,10 @@ export function expenseLedgerCategory(category: ExpenseCategory): string {
  * taxable person, so there is no input VAT on them to reclaim. Getting this wrong
  * understates the cost by the VAT it wrongly assumes is coming back, on exactly the
  * expenses DrivenX incurs most often. It is a default the form offers, not a rule: a
- * private car park does charge VAT, and staff can say so.
+ * private car park does charge VAT, and staff can say so. Salaries are not a supply either.
  */
 export function defaultVatBasisPoints(category: ExpenseCategory): number {
-  return category === "REGISTRATION" || category === "TOLL" || category === "PARKING" ? 0 : 500;
+  return ["REGISTRATION", "TOLL", "PARKING", "SALARIES"].includes(category) ? 0 : 500;
 }
 
 /** A company-wide cost belongs to no car and no contract. */

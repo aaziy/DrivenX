@@ -23,7 +23,12 @@ import { logout } from "./actions";
  */
 const NAV_DEFINITION: Array<{
   labelKey: string;
-  items: Array<{ href: string; labelKey: string; permission: PermissionKey }>;
+  items: Array<{
+    href: string;
+    labelKey: string;
+    /** Any one of them is enough. */
+    permission: PermissionKey | readonly PermissionKey[];
+  }>;
 }> = [
   {
     labelKey: "overview",
@@ -53,7 +58,11 @@ const NAV_DEFINITION: Array<{
   },
   {
     labelKey: "expensesGroup",
-    items: [{ href: "/expenses", labelKey: "expenses", permission: "expense.view" }],
+    items: [
+      { href: "/expenses", labelKey: "expenses", permission: "expense.view" },
+      // Ours to pay and customers' to bank: each half is for the people who handle it.
+      { href: "/cheques", labelKey: "cheques", permission: ["expense.view", "payment.view"] },
+    ],
   },
   {
     labelKey: "reports",
@@ -103,7 +112,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const groups: NavGroup[] = NAV_DEFINITION.map((group) => {
     const items: NavItem[] = group.items
-      .filter((item) => can(principal, item.permission))
+      .filter((item) => [item.permission].flat().some((permission) => can(principal, permission)))
       .map(({ href, labelKey }) => ({ href, label: t(labelKey) }));
 
     if (group.labelKey === "overview" && notificationTypes.length > 0) {

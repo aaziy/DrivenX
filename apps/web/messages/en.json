@@ -46,7 +46,8 @@
     "documentTypes": "Document types",
     "audit": "Audit log",
     "expensesGroup": "Costs",
-    "expenses": "Expenses"
+    "expenses": "Expenses",
+    "cheques": "Cheques"
   },
   "login": {
     "title": "Sign in",
@@ -175,6 +176,7 @@
       "CASH": "Cash",
       "BANK_TRANSFER": "Bank transfer",
       "CARD": "Card",
+      "CHEQUE": "Cheque",
       "TAMARA": "Tamara",
       "TABBY": "Tabby",
       "OTHER": "Other"
@@ -656,7 +658,7 @@
   },
   "notifications": {
     "title": "Notifications",
-    "subtitle": "Documents and policies coming up for renewal. Marking one read clears it for everyone.",
+    "subtitle": "Documents, policies and cheques that need attention. Marking one read clears it for everyone.",
     "allTitle": "Everything waiting",
     "empty": "Nothing needs attention",
     "unreadCount": "{count, plural, =0 {All read} one {# unread} other {# unread}}",
@@ -678,6 +680,20 @@
         "expired": {
           "title": "Document expired",
           "body": "{what} for {who} expired on {date}."
+        }
+      },
+      "CHEQUE": {
+        "toPay": {
+          "title": "Cheque to pay soon",
+          "body": "Cheque {number} to {who} for AED {amount} is dated {date}. Make sure the money is in the account."
+        },
+        "toBank": {
+          "title": "Cheque to bank soon",
+          "body": "Cheque {number} from {who} for AED {amount} is dated {date}."
+        },
+        "unsettled": {
+          "title": "Did this cheque clear?",
+          "body": "Cheque {number}, {who}, AED {amount}, was dated {date}. Mark it cleared, returned or cancelled."
         }
       }
     },
@@ -1340,6 +1356,11 @@
         "cleaning": "Cleaning",
         "parking": "Parking",
         "recovery": "Recovery and towing",
+        "office_rent": "Office rent",
+        "salaries": "Salaries",
+        "utilities": "Utilities and phones",
+        "bank_charges": "Bank charges",
+        "marketing": "Marketing",
         "overhead": "Company overhead",
         "other": "Other costs"
       }
@@ -2041,7 +2062,9 @@
       "category": "Kind",
       "chargedTo": "Charged to",
       "net": "Net",
-      "vat": "VAT"
+      "vat": "VAT",
+      "method": "Paid by",
+      "gross": "Paid"
     },
     "categories": {
       "REGISTRATION": "Registration",
@@ -2050,6 +2073,12 @@
       "CLEANING": "Cleaning",
       "PARKING": "Parking",
       "RECOVERY": "Recovery and towing",
+      "INSURANCE": "Insurance",
+      "OFFICE_RENT": "Office rent",
+      "SALARIES": "Salaries",
+      "UTILITIES": "Utilities and phones",
+      "BANK_CHARGES": "Bank charges",
+      "MARKETING": "Marketing",
       "OVERHEAD": "Company overhead",
       "OTHER": "Other"
     },
@@ -2067,13 +2096,22 @@
       "chooseContract": "Choose a contract…",
       "incurredOn": "Date",
       "amount": "Amount (AED)",
-      "amountHint": "Before VAT",
       "vat": "VAT",
-      "vatNone": "None — a government charge",
-      "vatStandard": "5%",
       "supplier": "Paid to",
       "reference": "Reference",
-      "description": "What it was for"
+      "description": "What it was for",
+      "method": "Paid by",
+      "incurredTime": "Time",
+      "amountEach": "Amount of each cheque (AED)",
+      "chequeTitle": "Cheque details",
+      "chequeNumber": "Cheque number",
+      "bankName": "Bank",
+      "chequeDate": "Cheque date",
+      "count": "How many cheques",
+      "chequeHint": "Counts as a cost on the cheque date, not before. For several, enter the first: numbers and dates follow on.",
+      "trackOnly": "This cost is already in the system, so only track the cheque",
+      "trackOnlyHint": "For a supplier's monthly bill or a car's insurance policy. You get the reminders, and the cost is not counted twice.",
+      "insuranceHint": "A car's insurance policy is already counted when you add it to the car. Use this for other cover."
     },
     "errors": {
       "invalidExpense": "Say what the expense was for.",
@@ -2082,8 +2120,24 @@
       "vehicleNotFound": "That vehicle no longer exists.",
       "contractNotFound": "That contract no longer exists.",
       "expenseNotFound": "That expense no longer exists.",
-      "money": "Enter a valid amount in AED.",
-      "date": "Enter a valid date."
+      "money": "Enter an amount above zero in AED.",
+      "date": "Enter a valid date.",
+      "method": "Choose how it was paid.",
+      "time": "Enter a valid time."
+    },
+    "chequesLink": "Cheques to pay and to bank",
+    "split": "Before VAT {net} · VAT {vat} · Paid {paid}",
+    "chequesAdded": "{count, plural, one {Cheque saved. Follow it on the Cheques page.} other {# cheques saved. Follow them on the Cheques page.}}",
+    "methods": {
+      "CASH": "Cash",
+      "CARD": "Card",
+      "BANK_TRANSFER": "Bank transfer",
+      "CHEQUE": "Cheque"
+    },
+    "vatChoices": {
+      "ADDED": "5% added on top",
+      "INCLUDED": "5% included",
+      "NONE": "No VAT"
     }
   },
   "account": {
@@ -2102,6 +2156,84 @@
       "sameAsCurrent": "The new password is the same as the current one.",
       "mismatch": "The two new passwords do not match.",
       "notFound": "Your account could not be found. Sign in again."
+    }
+  },
+  "cheques": {
+    "title": "Cheques",
+    "subtitle": "Cheques waiting for their date. You are reminded 7, 3 and 1 days before each one.",
+    "soon": "{count, plural, one {# in the next 30 days} other {# in the next 30 days}}: AED {total}",
+    "history": "{count, plural, one {Last settled cheque} other {Last # settled cheques}}",
+    "late": "Date passed",
+    "dueToday": "Today",
+    "update": "Update",
+    "updateNumber": "Update cheque {number}",
+    "outcome": "What happened",
+    "settledOn": "On",
+    "save": "Save",
+    "saving": "Saving…",
+    "columns": {
+      "date": "Cheque date",
+      "cheque": "Cheque",
+      "amount": "Amount",
+      "status": "Status",
+      "action": "Action"
+    },
+    "status": {
+      "SCHEDULED": "Waiting",
+      "CLEARED": "Cleared",
+      "RETURNED": "Returned unpaid",
+      "CANCELLED": "Cancelled"
+    },
+    "issued": {
+      "title": "Cheques to pay",
+      "party": "Paid to",
+      "none": "No cheques waiting to be paid.",
+      "howTo": "To add one, record an expense and choose Cheque.",
+      "link": "Go to Expenses"
+    },
+    "received": {
+      "title": "Cheques to bank",
+      "party": "Received from",
+      "none": "No customer cheques waiting.",
+      "hint": "Counted as paid on the contract once you mark it cleared.",
+      "addTitle": "Add customer cheques",
+      "add": "Save cheques",
+      "added": "{count, plural, one {Cheque saved.} other {# cheques saved.}}"
+    },
+    "form": {
+      "contract": "Contract",
+      "chooseContract": "Choose a contract…",
+      "chequeNumber": "Cheque number",
+      "bankName": "Bank",
+      "chequeDate": "Cheque date",
+      "amount": "Amount of each cheque (AED)",
+      "amountHint": "As written on the cheque",
+      "count": "How many cheques"
+    },
+    "every": {
+      "label": "One every",
+      "months": {
+        "1": "Month",
+        "2": "2 months",
+        "3": "3 months",
+        "6": "6 months",
+        "12": "Year"
+      }
+    },
+    "errors": {
+      "invalidCount": "Enter between 1 and 60 cheques.",
+      "numberNotNumeric": "For several cheques, the first number must be digits only.",
+      "invalidCheque": "Enter the cheque number, the bank and who it is paid to.",
+      "duplicateCheque": "A cheque with this number and bank is already saved.",
+      "contractNotFound": "That contract is not open.",
+      "chequeNotFound": "That cheque no longer exists.",
+      "alreadySettled": "That cheque has already been updated.",
+      "notYetDated": "A cheque cannot clear or be returned before its date.",
+      "settledInFuture": "The date cannot be in the future.",
+      "chooseContract": "Choose the contract these cheques pay.",
+      "money": "Enter an amount above zero in AED.",
+      "date": "Enter a valid date.",
+      "outcome": "Say what happened to the cheque."
     }
   }
 }

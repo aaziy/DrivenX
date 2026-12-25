@@ -94,12 +94,13 @@ suppliers ─┬─ documents
 vehicles ──┬─ documents           (mulkiya, photos)
            ├─ mileage_readings, vehicle_status_changes
            ├─ insurance_policies ── insurance_claims
-           ├─ maintenance_records, fines, accidents, expenses
+           ├─ maintenance_records, fines, accidents, expenses, cheques
            └─ ledger_entries      (dimension)
 
 contracts ─┬─ contract_charges ── installments ── payment_allocations ── payments
            ├─ handovers ── damage_points
            ├─ settlements ── settlement_lines
+           ├─ cheques             (each becomes one payment, or one expense)
            ├─ documents           (signed contract PDF)
            └─ ledger_entries      (dimension)
 
@@ -172,6 +173,7 @@ wrong is either money or evidence.
 | `installments_paid_within_amount` | never negative, never more than the instalment |
 | `ledger_amount_sign` | amounts are positive unless the row is a reversal |
 | `payments_credit_within_amount` | a credit cannot exceed the payment that created it |
+| `cheques_direction_fits` | a customer's cheque is never a cost, ours is never a payment in, and one is cleared only with its payment |
 | `expenses_allocation_has_its_dimensions` | a company overhead carries no vehicle and no contract |
 
 That last one is worth dwelling on. An overhead filed against a car is invisible once it

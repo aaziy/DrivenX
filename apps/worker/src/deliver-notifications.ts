@@ -55,8 +55,11 @@ function urlFor(baseUrl: string, entityType: string, entityId: string): string |
     Customer: "customers",
     Supplier: "suppliers",
   };
+  const root = baseUrl.replace(/\/$/, "");
+  // Cheques share one screen rather than having a page each.
+  if (entityType === "Cheque") return `${root}/cheques`;
   const segment = path[entityType];
-  return segment ? `${baseUrl.replace(/\/$/, "")}/${segment}/${entityId}` : undefined;
+  return segment ? `${root}/${segment}/${entityId}` : undefined;
 }
 
 export async function runDeliverNotifications(

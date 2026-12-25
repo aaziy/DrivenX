@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 
+import { Money } from "@drivenx/core";
 import { prisma } from "@drivenx/db";
 
 import { SubmitButton } from "@/components/form";
@@ -40,6 +41,15 @@ export default async function NotificationsPage() {
 
   const entities = await resolveDocumentEntities(
     notifications.filter((n) => n.entityType === "Document").map((n) => n.entityId),
+  );
+
+  const cheques = new Map(
+    (
+      await prisma.cheque.findMany({
+        where: { id: { in: notifications.filter((n) => n.entityType === "Cheque").map((n) => n.entityId) } },
+        select: { id: true, chequeNumber: true, partyName: true, amountFils: true },
+      })
+    ).map((cheque) => [cheque.id, cheque]),
   );
 
   const unread = notifications.filter((n) => n.readAt === null).length;
@@ -96,6 +106,15 @@ export default async function NotificationsPage() {
                     const entity = entities.get(notification.entityId);
                     const state = notification.severity === "CRITICAL" ? "expired" : "expiring";
 
+                    const cheque = cheques.get(notification.entityId);
+                    const chequeState =
+                      notification.severity === "CRITICAL"
+                        ? "unsettled"
+                        : notification.type === "CHEQUE_TO_PAY"
+                          ? "toPay"
+                          : "toBank";
+                    const href = cheque ? "/cheques" : entity?.href;
+
                     // The stored English text is the payload for the delivery layer
                     // (P3-01). What is shown is built here, so it reads in the chosen
                     // language. If the record it points at is gone, the stored sentence
@@ -103,7 +122,9 @@ export default async function NotificationsPage() {
                     const heading =
                       notification.type === "DOCUMENT_EXPIRY"
                         ? t(`types.DOCUMENT_EXPIRY.${state}.title`)
-                        : notification.title;
+                        : cheque
+                          ? t(`types.CHEQUE.${chequeState}.title`)
+                          : notification.title;
 
                     // A seeded document type is named in the reader's language; one the
                     // client reworded keeps their wording.
@@ -124,7 +145,16 @@ export default async function NotificationsPage() {
                               ? format.dateTime(notification.dueOn, { dateStyle: "medium" })
                               : "",
                           })
-                        : notification.body;
+                        : cheque
+                          ? t(`types.CHEQUE.${chequeState}.body`, {
+                              number: cheque.chequeNumber,
+                              who: cheque.partyName,
+                              amount: Money.format(cheque.amountFils, { currency: null }),
+                              date: notification.dueOn
+                                ? format.dateTime(notification.dueOn, { dateStyle: "medium" })
+                                : "",
+                            })
+                          : notification.body;
 
                     return (
                       <tr key={notification.id}>
@@ -158,8 +188,8 @@ export default async function NotificationsPage() {
                                 </SubmitButton>
                               </form>
                             ) : null}
-                            {entity ? (
-                              <Link className="btn-secondary" href={entity.href}>
+                            {href ? (
+                              <Link className="btn-secondary" href={href}>
                                 {t("open")}
                               </Link>
                             ) : null}

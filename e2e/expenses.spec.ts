@@ -46,12 +46,12 @@ test.describe("expenses", () => {
 
     // Registration: nothing to reclaim, so the form defaults to none.
     await page.getByRole("combobox", { name: "Kind", exact: true }).selectOption("REGISTRATION");
-    await expect(page.getByRole("combobox", { name: "VAT", exact: true })).toHaveValue("0");
+    await expect(page.getByRole("combobox", { name: "VAT", exact: true })).toHaveValue("NONE");
 
     // Fuel is an ordinary supply, and the box follows the kind rather than what was
     // chosen a moment ago.
     await page.getByRole("combobox", { name: "Kind", exact: true }).selectOption("FUEL");
-    await expect(page.getByRole("combobox", { name: "VAT", exact: true })).toHaveValue("500");
+    await expect(page.getByRole("combobox", { name: "VAT", exact: true })).toHaveValue("ADDED");
 
     await page.getByRole("combobox", { name: "Charged to", exact: true }).selectOption("COMPANY");
     await page.getByRole("textbox", { name: "Amount (AED)" }).fill("200");
@@ -63,5 +63,30 @@ test.describe("expenses", () => {
     const row = page.getByRole("row", { name: what });
     await expect(row).toContainText("200.00");
     await expect(row).toContainText("10.00");
+  });
+
+  test("an amount that already includes VAT is split, with its time and how it was paid", async ({ page }) => {
+    const what = `Printer paper ${stamp()}`;
+    await signInExpectingSuccess(page, PERSONAS.finance);
+    await page.goto("/expenses");
+
+    await page.getByRole("combobox", { name: "Charged to", exact: true }).selectOption("COMPANY");
+    await page.getByLabel("Time", { exact: true }).fill("14:35");
+    await page.getByRole("textbox", { name: "Amount (AED)" }).fill("210");
+    await page.getByRole("combobox", { name: "VAT", exact: true }).selectOption("INCLUDED");
+    await expect(page.getByText("Before VAT 200.00 · VAT 10.00 · Paid 210.00")).toBeVisible();
+    await page.getByRole("combobox", { name: "Paid by", exact: true }).selectOption("CARD");
+
+    // Refused for want of a description: everything typed is still there to correct.
+    await page.getByRole("button", { name: "Record expense" }).click();
+    await expect(page.getByText("Say what the expense was for.")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Amount (AED)" })).toHaveValue("210");
+
+    await page.getByLabel("What it was for").fill(what);
+    await page.getByRole("button", { name: "Record expense" }).click();
+    await expect(page.getByText("Expense recorded.")).toBeVisible();
+
+    const row = page.getByRole("row", { name: what });
+    for (const text of ["14:35", "Card", "200.00", "10.00", "210.00"]) await expect(row).toContainText(text);
   });
 });
